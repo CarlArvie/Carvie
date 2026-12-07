@@ -52,6 +52,7 @@ html{
   scroll-padding-top:env(safe-area-inset-top,0px);
   scrollbar-gutter:stable;
   -webkit-text-size-adjust:100%;
+  overflow-x:clip;
 }
 body{
   margin:0;
@@ -77,8 +78,8 @@ button{font:inherit;color:inherit}
 #app{
   position:relative;
   z-index:1;
+  overflow-x:clip;
   transform-origin:center top;
-  will-change:transform,opacity;
 }
 .band{margin-inline:calc(50% - 50vw);padding-inline:calc(50vw - 50%)}
 .dark{
@@ -211,6 +212,7 @@ button{font:inherit;color:inherit}
 .display{
   margin:0;font:400 clamp(3.3rem,11.4vw,10.4rem)/.9 var(--serif);letter-spacing:-.028em;
   font-feature-settings:"liga","kern";
+  overflow-x:clip;
 }
 .display em{font-style:italic;font-weight:400;letter-spacing:-.02em;color:var(--clay)}
 .line{display:block;overflow:hidden;padding-bottom:.2em;margin-bottom:-.2em;perspective:900px;will-change:transform}
@@ -588,7 +590,7 @@ button{font:inherit;color:inherit}
 .foot p{margin:0}
 .wordmark{
   display:block;overflow:hidden;white-space:nowrap;text-align:center;padding-top:.06em;
-  font:400 clamp(3.8rem,calc((100vw - 32px) / 4.7),15rem)/.9 var(--serif);
+  font:400 clamp(3.1rem,calc((100vw - 32px) / 4.9),15rem)/.9 var(--serif);
   letter-spacing:-.02em;color:var(--ink);user-select:none;
 }
 .wordmark.rv.pre{opacity:1;transform:none}
@@ -707,7 +709,7 @@ button{font:inherit;color:inherit}
   .line>span,.fade,.eyebrow::before,.facts::before{transform:none!important;opacity:1!important}
 }
 </style>
-<link rel="stylesheet" href="./css/transitions.css?v=3">
+<link rel="stylesheet" href="./css/transitions.css?v=4">
 </head>
 <body>
 
@@ -1109,6 +1111,6 @@ button{font:inherit;color:inherit}
   <div class="dlg-in"></div>
 </div>
 
-<script defer src="./js/transitions.js?v=3"></script>
+<script defer src="./js/transitions.js?v=4"></script>
 </body>
 </html>

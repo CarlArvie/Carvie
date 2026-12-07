@@ -1039,9 +1039,10 @@
       var hp = clamp(y / (vh * 0.9), 0, 1);
       heroCopy.style.transform = "translate3d(0," + (y * 0.09).toFixed(1) + "px,0) scale(" + (1 - hp * 0.045).toFixed(4) + ")";
       heroCopy.style.opacity = (1 - hp * 0.56).toFixed(3);
+      var allowSplit = layout.vw >= 900;
       for (var li = 0; li < heroLines.length; li++) {
         var dir = li % 2 === 0 ? -1 : 1;
-        heroLines[li].style.transform = "translate3d(" + (dir * hp * 36).toFixed(1) + "px,0,0)";
+        heroLines[li].style.transform = allowSplit ? "translate3d(" + (dir * hp * 36).toFixed(1) + "px,0,0)" : "";
       }
     }
 
