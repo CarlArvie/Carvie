@@ -1,7 +1,7 @@
 /* ==========================================================================
    Carl Arvie Portfolio — High-End Animation & Transition System
-   Dedicated motion stylesheet: SVG silk-wave curtains, 3D split-text reveals,
-   scroll-driven band unfolding, FLIP case-study portals & tactile physics.
+   GPU-composited motion architecture: SVG silk-wave curtains, 3D split-text
+   reveals, scroll-driven band unfolding, FLIP portals & adaptive low-end tier.
    ========================================================================== */
 
 :root {
@@ -11,14 +11,12 @@
   --t-spring: cubic-bezier(.22, 1.18, .36, 1);
 }
 
-/* ---------- 1. Spatial 3D Stage ---------- */
+/* ---------- 1. Spatial 3D Stage (GPU-only, no full-DOM blur) ---------- */
 #app {
   transform-origin: center 35vh;
-  transition: filter .75s var(--t-out);
-  will-change: transform, opacity, filter;
 }
-#app.is-receded {
-  filter: blur(5px) brightness(.86);
+.dlg-backdrop {
+  background: rgba(12, 18, 16, .66);
 }
 
 /* ---------- 2. Split-Character 3D Kinetic Typography ---------- */
@@ -37,7 +35,6 @@
 .split-char {
   display: inline-block;
   transform-origin: 50% 100%;
-  will-change: transform, opacity;
   transition:
     transform 1.15s var(--t-expo) calc(var(--ci, 0) * 26ms + var(--base-d, 0s)),
     opacity .75s var(--t-out) calc(var(--ci, 0) * 26ms + var(--base-d, 0s));
@@ -47,6 +44,7 @@
 .js:not(.ready) .hero .split-char {
   transform: translate3d(0, 118%, 0) rotateX(-52deg) rotateZ(2.5deg);
   opacity: 0;
+  will-change: transform, opacity;
 }
 .hero .split-char {
   transition-duration: 1.25s, .85s;
@@ -61,6 +59,7 @@
   display: none;
   pointer-events: auto;
   color: var(--on-deep);
+  contain: layout paint style;
 }
 .js .loader { display: block; }
 html.nol .loader { display: none !important; }
@@ -193,6 +192,7 @@ html.nol .loader { display: none !important; }
   display: none;
   pointer-events: all;
   overflow: hidden;
+  contain: layout paint style;
 }
 .wave-curtain.on { display: block; }
 
@@ -290,14 +290,8 @@ html.nol .loader { display: none !important; }
 /* ---------- 5. Continuous Scroll-Driven Band Unfolding ---------- */
 .band-portal {
   position: relative;
-  will-change: transform, border-radius;
   transform-origin: center top;
   box-shadow: 0 -24px 70px -28px rgba(15, 22, 19, .38);
-}
-.hero-split-l,
-.hero-split-r {
-  display: block;
-  will-change: transform;
 }
 
 /* ---------- 6. Gallery Card Architectural Reticle & Depth ---------- */
@@ -330,10 +324,6 @@ html.nol .loader { display: none !important; }
 .art-reticle i:nth-child(3) { bottom: 0; left: 0; border-width: 0 0 1.5px 1.5px; border-bottom-left-radius: 3px; }
 .art-reticle i:nth-child(4) { bottom: 0; right: 0; border-width: 0 1.5px 1.5px 0; border-bottom-right-radius: 3px; }
 
-.card {
-  will-change: transform, opacity;
-}
-
 /* ---------- 7. Case-Study Modal Horizontal Silk Wipe ---------- */
 .dlg-wipe {
   position: fixed;
@@ -341,6 +331,7 @@ html.nol .loader { display: none !important; }
   z-index: 86;
   pointer-events: none;
   display: none;
+  contain: layout paint style;
 }
 .dlg-wipe.on { display: block; }
 .dlg-wipe svg {
@@ -364,12 +355,26 @@ html.nol .loader { display: none !important; }
   pointer-events: none;
 }
 
-/* ---------- 8. Magnetic Ripple & Tactile Button Polish ---------- */
-.btn,
-.copy,
-.brand,
-.badge {
-  will-change: transform;
+/* ---------- 8. Automatic Low-End Device Tier (html.perf-lite) ----------
+   Preserves ALL signature transitions (silk-wave preloader & page curtains,
+   3D split text, FLIP modals, horizontal wipes) while trimming only heavy
+   full-screen GPU shaders/blends so low-end GPUs stay locked at 60fps. */
+html.perf-lite .grain {
+  display: none;
+}
+html.perf-lite .glow {
+  animation: none;
+}
+html.perf-lite .nav {
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+  background: rgba(151, 164, 156, .92);
+}
+html.perf-lite .nav.on-dark {
+  background: rgba(42, 53, 49, .92);
+}
+html.perf-lite .art-sheen {
+  display: none;
 }
 
 /* ---------- 9. Reduced Motion Safeguard ---------- */

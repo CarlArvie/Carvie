@@ -1,11 +1,12 @@
 /* ==========================================================================
    Carl Arvie Portfolio — High-End Animation & Transition Engine
+   Performance-engineered for 60fps on both flagship and low-end devices:
+   - Cached layout geometry (zero getBoundingClientRect() layout thrashing)
+   - Scroll dirty-flag gating + off-screen IntersectionObserver pausing
+   - Background tab pausing (visibilitychange)
+   - Hardware capability detection + runtime FPS watchdog (html.perf-lite)
    - SVG Silk-Wave Preloader & Directional Page Curtains
-   - 3D Split-Character Kinetic Typography
-   - Smooth Desktop Momentum Scroll (non-intrusive, scrollbar/key/modal safe)
-   - Continuous Scroll-Driven Band Unfolding & Hero Split Choreography
-   - FLIP Shared-Element Case-Study Portal + Horizontal Wave Page Turns
-   - Damped 3D Card Tilt, Specular Sheen, Dual Precision Cursor & Flow Field
+   - 3D Split-Character Kinetic Typography & FLIP Case-Study Portal
    ========================================================================== */
 (function () {
   "use strict";
@@ -23,6 +24,20 @@
   var frameEl = $("#frame");
   var reduce = matchMedia("(prefers-reduced-motion: reduce)").matches;
   var fine = matchMedia("(hover: hover) and (pointer: fine)").matches;
+
+  /* ---------- adaptive low-end hardware detection ---------- */
+  var cores = navigator.hardwareConcurrency || 8;
+  var mem = navigator.deviceMemory || 8;
+  var saveData = !!(navigator.connection && navigator.connection.saveData);
+  var perfLite = saveData || cores <= 4 || mem <= 4;
+  if (perfLite) root.classList.add("perf-lite");
+
+  function enablePerfLite() {
+    if (perfLite) return;
+    perfLite = true;
+    root.classList.add("perf-lite");
+    fsize();
+  }
 
   var EASE = "cubic-bezier(.76,0,.24,1)";
   var EASE_OUT = "cubic-bezier(.16,1,.3,1)";
@@ -93,7 +108,6 @@
     return idx;
   }
 
-  /* Split hero display lines & section headings into kinetic 3D characters */
   if (!reduce) {
     var heroIdx = 0;
     $$(".hero .display .line > span").forEach(function (span) {
@@ -108,11 +122,6 @@
      2. SVG SILK-WAVE MORPHING ENGINE
      ========================================================================== */
   function wavePathVertical(p, mode) {
-    /* mode:
-       "enter-up"   -> sweeps from bottom (100) to top (0)
-       "exit-up"    -> lifts from bottom (100) out the top (0)
-       "enter-down" -> sweeps from top (0) to bottom (100)
-       "exit-down"  -> drops from top (0) out the bottom (100) */
     var e = easeInOut(clamp(p, 0, 1));
     var belly = Math.sin(clamp(p, 0, 1) * Math.PI) * 34;
     var yEdge, yCtrl;
@@ -132,7 +141,6 @@
       yCtrl = Math.min(100, yEdge + belly);
       return "M 0 0 L 100 0 L 100 " + yEdge.toFixed(2) + " Q 50 " + yCtrl.toFixed(2) + " 0 " + yEdge.toFixed(2) + " Z";
     }
-    /* exit-down */
     yEdge = 100 * e;
     yCtrl = Math.min(100, yEdge + belly);
     return "M 0 100 L 100 100 L 100 " + yEdge.toFixed(2) + " Q 50 " + yCtrl.toFixed(2) + " 0 " + yEdge.toFixed(2) + " Z";
@@ -158,7 +166,6 @@
       xCtrl = Math.min(100, xEdge + belly);
       return "M 0 0 L 0 100 L " + xEdge.toFixed(2) + " 100 Q " + xCtrl.toFixed(2) + " 50 " + xEdge.toFixed(2) + " 0 Z";
     }
-    /* exit-right */
     xEdge = 100 * e;
     xCtrl = Math.min(100, xEdge + belly);
     return "M 100 0 L 100 100 L " + xEdge.toFixed(2) + " 100 Q " + xCtrl.toFixed(2) + " 50 " + xEdge.toFixed(2) + " 0 Z";
@@ -180,14 +187,15 @@
      3. CINEMATIC SVG SILK-WAVE PRELOADER
      ========================================================================== */
   var loader = $(".loader");
+  var introDone = false;
   function ready() { root.classList.add("ready"); }
 
   async function intro() {
-    if (!loader || reduce || root.classList.contains("nol")) { ready(); return; }
+    if (!loader || reduce || root.classList.contains("nol")) { ready(); introDone = true; return; }
     root.style.overflow = "hidden";
     var lc = $(".ld-count"), lb = $(".ld-bar i"), arc = $(".ld-seal .arc"), stage = $("#ldStage");
     var ui = $(".loader-ui"), wavePath = $(".loader-wave path"), gridLines = $(".loader-grid-lines");
-    var t0 = performance.now(), D = 1400, skipped = false;
+    var t0 = performance.now(), D = 1350, skipped = false;
     var stages = ["Preparing canvas", "Tuning motion curves", "Entering"];
     var lastStage = 0;
 
@@ -207,7 +215,6 @@
       })(t0);
     });
 
-    /* lift preloader typography & grid hairlines */
     var uiOut = ui.animate([
       { opacity: 1, transform: "translate3d(0,0,0)" },
       { opacity: 0, transform: "translate3d(0,-34px,0)" }
@@ -217,7 +224,6 @@
     }
     await sleep(140);
 
-    /* emerge page forward while curved silk wave sweeps off top */
     var appIn = app.animate([
       { transform: "scale(1.045) translate3d(0,32px,0)" },
       { transform: "scale(1) translate3d(0,0,0)" }
@@ -233,6 +239,8 @@
     root.style.overflow = "";
     await appIn.finished;
     appIn.cancel();
+    introDone = true;
+    measureLayout();
   }
 
   /* ==========================================================================
@@ -279,7 +287,7 @@
   /* ==========================================================================
      5. INTERACTIVE FOOTER WORDMARK
      ========================================================================== */
-  var wm = $("#wordmark"), wmChars = [];
+  var wm = $("#wordmark"), wmChars = [], wmCenters = [];
   if (wm && !reduce) {
     var txt = wm.dataset.text, html = "";
     for (var i = 0; i < txt.length; i++) {
@@ -288,15 +296,20 @@
     wm.innerHTML = html;
     wmChars = $$(".ch", wm);
     if (fine) {
+      wm.addEventListener("pointerenter", function () {
+        wmCenters = wmChars.map(function (ch) {
+          var r = ch.getBoundingClientRect();
+          return r.left + r.width / 2;
+        });
+      });
       wm.addEventListener("pointermove", function (e) {
-        if (!wm.classList.contains("settled")) return;
+        if (!wm.classList.contains("settled") || !wmCenters.length) return;
         for (var k = 0; k < wmChars.length; k++) {
-          var ch = wmChars[k], r = ch.getBoundingClientRect();
-          var dist = Math.abs(e.clientX - (r.left + r.width / 2));
+          var dist = Math.abs(e.clientX - wmCenters[k]);
           var lift = Math.max(0, 1 - dist / 165);
           var y = (-lift * lift * 20).toFixed(1);
-          ch.style.transform = lift > 0.02 ? "translate3d(0," + y + "px,0)" : "";
-          ch.style.color = lift > 0.5 ? "var(--clay)" : "";
+          wmChars[k].style.transform = lift > 0.02 ? "translate3d(0," + y + "px,0)" : "";
+          wmChars[k].style.color = lift > 0.5 ? "var(--clay)" : "";
         }
       });
       wm.addEventListener("pointerleave", function () {
@@ -309,9 +322,80 @@
   }
 
   /* ==========================================================================
-     6. SCROLL-LINKED STATEMENT WORD ILLUMINATION
+     6. CACHED LAYOUT GEOMETRY (ZERO PER-FRAME LAYOUT THRASHING)
      ========================================================================== */
+  var navLinks = $(".nav-links"), ind = $(".nav-ind");
+  var navAnchors = $$("a", navLinks);
+  var secIds = ["work", "about", "contact"];
+  var secEls = secIds.map(function (id) { return document.getElementById(id); });
+  var aboutSec = $("#about");
   var stmt = $("#statement"), words = [];
+  var archEl = $("#arch");
+  var artWraps = $$(".art-wrap"), artEls = $$(".art-wrap .art");
+  var cv = $("#flow"), fx = cv.getContext("2d");
+
+  var layout = {
+    vh: innerHeight,
+    vw: innerWidth,
+    maxScroll: 1,
+    secs: [],
+    aboutTop: 0,
+    aboutBottom: 0,
+    stmtTop: 0,
+    stmtH: 1,
+    archTop: 0,
+    archH: 1,
+    arts: [],
+    cvLeft: 0,
+    cvTop: 0
+  };
+
+  function docRect(el) {
+    if (!el) return { top: 0, bottom: 0, height: 1, left: 0 };
+    var r = el.getBoundingClientRect();
+    var sy = scrollY;
+    return { top: r.top + sy, bottom: r.bottom + sy, height: Math.max(1, r.height), left: r.left };
+  }
+
+  function measureLayout() {
+    /* Temporarily clear band-portal transform so cached coordinates are exact */
+    var prevT = aboutSec ? aboutSec.style.transform : "";
+    if (aboutSec && prevT) aboutSec.style.transform = "";
+
+    layout.vh = innerHeight;
+    layout.vw = innerWidth;
+    layout.maxScroll = Math.max(1, root.scrollHeight - innerHeight);
+    layout.secs = secEls.map(function (el, idx) {
+      var dr = docRect(el);
+      return { id: secIds[idx], top: dr.top, bottom: dr.bottom };
+    });
+    var ar = docRect(aboutSec);
+    layout.aboutTop = ar.top;
+    layout.aboutBottom = ar.bottom;
+
+    var sr = docRect(stmt);
+    layout.stmtTop = sr.top;
+    layout.stmtH = sr.height;
+
+    var archR = docRect(archEl);
+    layout.archTop = archR.top;
+    layout.archH = archR.height;
+
+    layout.arts = artWraps.map(function (el) {
+      var dr = docRect(el);
+      return { top: dr.top, bottom: dr.bottom, height: dr.height };
+    });
+
+    var cvR = docRect(cv);
+    layout.cvLeft = cvR.left;
+    layout.cvTop = cvR.top;
+
+    if (aboutSec && prevT) aboutSec.style.transform = prevT;
+  }
+
+  /* ==========================================================================
+     7. SCROLL-LINKED STATEMENT WORD ILLUMINATION (ZERO REFLOW)
+     ========================================================================== */
   if (stmt && !reduce) {
     var EM = ["feel", "never", "see.", "touch", "read", "fast"];
     stmt.innerHTML = stmt.textContent.trim().split(/\s+/).map(function (w) {
@@ -320,29 +404,27 @@
     words = $$(".w", stmt);
     words.forEach(function (w) { w.style.opacity = 0.24; });
   }
-  function updateStatement() {
+  function updateStatement(y) {
     if (!words.length) return;
-    var r = stmt.getBoundingClientRect(), vh = innerHeight;
-    var p = clamp((vh * 0.88 - r.top) / (r.height + vh * 0.16), 0, 1);
+    var top = layout.stmtTop - y;
+    var vh = layout.vh;
+    if (top > vh * 1.1 || top + layout.stmtH < -vh * 0.2) return;
+    var p = clamp((vh * 0.88 - top) / (layout.stmtH + vh * 0.16), 0, 1);
     var n = words.length;
     for (var k = 0; k < n; k++) {
       var t = clamp((p * (n + 4) - k) / 4, 0, 1);
-      var o = 0.24 + 0.76 * t;
+      var o = +(0.24 + 0.76 * t).toFixed(2);
       if (words[k]._o !== o) {
         words[k]._o = o;
-        words[k].style.opacity = o.toFixed(2);
+        words[k].style.opacity = o;
       }
     }
   }
 
   /* ==========================================================================
-     7. ADAPTIVE FLOATING GLASS NAV & INDICATOR
+     8. ADAPTIVE FLOATING GLASS NAV & INDICATOR (ZERO REFLOW)
      ========================================================================== */
-  var navLinks = $(".nav-links"), ind = $(".nav-ind");
-  var navAnchors = $$("a", navLinks);
-  var secIds = ["work", "about", "contact"];
-  var aboutSec = $("#about");
-  var activeId = null, hoveredAnchor = null;
+  var activeId = null, hoveredAnchor = null, lastOnDark = null, lastFrameDark = null, lastScrolled = null;
 
   function place(a) {
     if (!a) { ind.style.opacity = 0; return; }
@@ -354,37 +436,35 @@
   function activeAnchor() {
     return activeId ? navAnchors.filter(function (a) { return a.getAttribute("href") === "#" + activeId; })[0] : null;
   }
-  function findActive() {
-    var mid = innerHeight * 0.48, found = null;
-    secIds.forEach(function (id) {
-      var r = document.getElementById(id).getBoundingClientRect();
-      if (r.top <= mid && r.bottom > mid) found = id;
-    });
-    return found;
-  }
-  function updateActive() {
-    var id = findActive();
-    if (id !== activeId) {
-      activeId = id;
+  function updateActive(y) {
+    var mid = layout.vh * 0.48, found = null;
+    for (var s = 0; s < layout.secs.length; s++) {
+      var st = layout.secs[s].top - y;
+      var sb = layout.secs[s].bottom - y;
+      if (st <= mid && sb > mid) { found = layout.secs[s].id; break; }
+    }
+    if (found !== activeId) {
+      activeId = found;
       if (!hoveredAnchor) place(activeAnchor());
     }
-    if (aboutSec) {
-      var ar = aboutSec.getBoundingClientRect();
-      var onDark = ar.top < 64 && ar.bottom > 44;
-      nav.classList.toggle("on-dark", onDark);
-      var frameDark = ar.top < innerHeight * 0.5 && ar.bottom > innerHeight * 0.5;
-      frameEl.classList.toggle("on-dark", frameDark);
-    }
-    nav.classList.toggle("scrolled", scrollY > 40);
+    var aTop = layout.aboutTop - y;
+    var aBot = layout.aboutBottom - y;
+    var onDark = aTop < 64 && aBot > 44;
+    if (onDark !== lastOnDark) { lastOnDark = onDark; nav.classList.toggle("on-dark", onDark); }
+
+    var frameDark = aTop < layout.vh * 0.5 && aBot > layout.vh * 0.5;
+    if (frameDark !== lastFrameDark) { lastFrameDark = frameDark; frameEl.classList.toggle("on-dark", frameDark); }
+
+    var isScrolled = y > 40;
+    if (isScrolled !== lastScrolled) { lastScrolled = isScrolled; nav.classList.toggle("scrolled", isScrolled); }
   }
   navAnchors.forEach(function (a) {
     a.addEventListener("pointerenter", function () { hoveredAnchor = a; place(a); });
   });
   navLinks.addEventListener("pointerleave", function () { hoveredAnchor = null; place(activeAnchor()); });
-  addEventListener("resize", function () { activeId = null; updateActive(); });
 
   /* ==========================================================================
-     8. NON-INTRUSIVE DESKTOP MOMENTUM SCROLL ENGINE
+     9. NON-INTRUSIVE DESKTOP MOMENTUM SCROLL ENGINE
      ========================================================================== */
   var wheelActive = false, wheelTarget = scrollY, wheelCurr = scrollY;
   function stopInertia() {
@@ -394,13 +474,12 @@
   }
   if (fine && !reduce) {
     addEventListener("wheel", function (e) {
-      if (e.ctrlKey || current >= 0 || moving || root.style.overflow === "hidden") return;
+      if (perfLite || e.ctrlKey || current >= 0 || moving || root.style.overflow === "hidden") return;
       if (Math.abs(e.deltaX) > Math.abs(e.deltaY)) return;
       e.preventDefault();
-      var maxScroll = Math.max(0, root.scrollHeight - innerHeight);
       if (!wheelActive) { wheelCurr = scrollY; wheelTarget = scrollY; wheelActive = true; }
-      var mult = e.deltaMode === 1 ? 36 : (e.deltaMode === 2 ? innerHeight : 1);
-      wheelTarget = clamp(wheelTarget + e.deltaY * mult * 0.95, 0, maxScroll);
+      var mult = e.deltaMode === 1 ? 36 : (e.deltaMode === 2 ? layout.vh : 1);
+      wheelTarget = clamp(wheelTarget + e.deltaY * mult * 0.95, 0, layout.maxScroll);
     }, { passive: false });
     addEventListener("mousedown", stopInertia, { passive: true });
     addEventListener("keydown", stopInertia, { passive: true });
@@ -408,7 +487,7 @@
   }
 
   /* ==========================================================================
-     9. SIGNATURE DUAL-LAYER SVG SILK-WAVE PAGE TRANSITION
+     10. SIGNATURE DUAL-LAYER SVG SILK-WAVE PAGE TRANSITION
      ========================================================================== */
   var wCurtain = $("#waveCurtain");
   var wBack = $(".wave-back", wCurtain);
@@ -438,15 +517,21 @@
   async function go(href, name, chapter) {
     if (moving) return;
     stopInertia();
-    var targetEl = href === "#top" ? null : $(href);
-    var targetY = targetEl ? Math.max(0, Math.round(targetEl.getBoundingClientRect().top + scrollY)) : 0;
+    measureLayout();
+    var targetY = 0;
+    if (href !== "#top") {
+      var id = href.replace(/^#/, "");
+      for (var s = 0; s < layout.secs.length; s++) {
+        if (layout.secs[s].id === id) { targetY = Math.max(0, Math.round(layout.secs[s].top)); break; }
+      }
+    }
     var goingDown = targetY >= scrollY - 8;
 
     var jump = function () {
       scrollTo({ top: targetY, behavior: "instant" });
       stopInertia();
     };
-    if (reduce) { jump(); updateActive(); return; }
+    if (reduce) { jump(); updateActive(scrollY); return; }
 
     moving = true;
     if (cur) { cur.classList.remove("view", "big"); curDot.classList.remove("hide"); }
@@ -460,13 +545,11 @@
     var pageOutY = goingDown ? "-34px" : "34px";
     var pageInY = goingDown ? "38px" : "-38px";
 
-    /* spatial camera depth recession on current page */
     var appOut = app.animate([
       { transform: "perspective(1400px) scale(1) translate3d(0,0,0)", opacity: 1 },
       { transform: "perspective(1400px) scale(.962) translate3d(0," + pageOutY + ",0)", opacity: .72 }
     ], { duration: 720, easing: EASE, fill: "forwards" });
 
-    /* dual-layer SVG curved silk wave sweep in */
     var waveInPromise = runWave(820, function (p) {
       var pBack = clamp(p * 1.12, 0, 1);
       var pFront = clamp((p - 0.06) / 0.94, 0, 1);
@@ -474,7 +557,6 @@
       wFront.setAttribute("d", wavePathVertical(pFront, enterMode));
     });
 
-    /* staggered 3D split-character chapter reveal over the silk wave */
     var ebIn = wEyebrow.animate([
       { opacity: 0, transform: "translateY(115%)" },
       { opacity: 1, transform: "translateY(0)" }
@@ -501,12 +583,12 @@
     wCurtain.classList.add("covered");
     appOut.cancel();
     jump();
-    updateScrollChoreography();
-    updateActive();
-    updateStatement();
+    var ny = scrollY;
+    updateScrollChoreography(ny);
+    updateActive(ny);
+    updateStatement(ny);
     await sleep(360);
 
-    /* lift chapter typography cleanly before peeling silk wave off */
     wCurtain.classList.remove("covered");
     wEyebrow.animate([{ opacity: 1, transform: "translateY(0)" }, { opacity: 0, transform: "translateY(-115%)" }], { duration: 300, easing: EASE, fill: "forwards" });
     titleChars.forEach(function (ch, idx) {
@@ -518,7 +600,6 @@
     wRule.animate([{ opacity: 1, transform: "scaleX(1)" }, { opacity: 0, transform: "scaleX(0)" }], { duration: 280, easing: EASE, fill: "forwards" });
     await sleep(160);
 
-    /* emerge destination view forward while wave peels away */
     var appIn = app.animate([
       { transform: "perspective(1400px) scale(1.032) translate3d(0," + pageInY + ",0)", opacity: .82 },
       { transform: "perspective(1400px) scale(1) translate3d(0,0,0)", opacity: 1 }
@@ -537,7 +618,7 @@
     appIn.cancel();
     ebIn.cancel(); rlIn.cancel(); sheenAnim.cancel();
     chIns.forEach(function (a) { a.cancel(); });
-    updateActive();
+    updateActive(scrollY);
     moving = false;
   }
 
@@ -550,7 +631,7 @@
   });
 
   /* ==========================================================================
-     10. FLIP CASE-STUDY PORTAL + HORIZONTAL WAVE PAGE TURNS
+     11. FLIP CASE-STUDY PORTAL + HORIZONTAL WAVE PAGE TURNS
      ========================================================================== */
   var dlg = $(".dlg"), dlgIn = $(".dlg-in"), dlgBackdrop = $("#dlgBackdrop");
   var dlgProg = $("#dlgProg"), dlgProgBar = $("i", dlgProg);
@@ -639,13 +720,12 @@
     dlgProgBar.style.transform = "scaleX(0)";
     dlg.hidden = false;
     dlgBackdrop.classList.add("on");
-    app.classList.add("is-receded");
     lock(true);
 
     if (!reduce) {
       var appBack = app.animate([
         { transform: "scale(1)" },
-        { transform: "scale(.955)" }
+        { transform: "scale(.958)" }
       ], { duration: 880, easing: EASE, fill: "forwards" });
       var a = dlg.animate([
         { clipPath: rectInset($(".art-wrap", from).getBoundingClientRect()) },
@@ -655,7 +735,7 @@
       await a.finished;
       a.cancel();
       appBack.cancel();
-      app.style.transform = "scale(.955)";
+      app.style.transform = "scale(.958)";
     }
     dlgProg.classList.add("on");
     $("[data-close]", dlg).focus({ preventScroll: true });
@@ -674,10 +754,9 @@
     if (!r || r.bottom < 0 || r.top > innerHeight) {
       r = { top: innerHeight / 2 - 60, right: innerWidth / 2 + 90, bottom: innerHeight / 2 + 60, left: innerWidth / 2 - 90 };
     }
-    app.classList.remove("is-receded");
     if (!reduce) {
       var fadeOut = dlgIn.animate([{ opacity: 1, transform: "none" }, { opacity: 0, transform: "translateY(14px)" }], { duration: 220, easing: "ease-in", fill: "forwards" });
-      var appFwd = app.animate([{ transform: "scale(.955)" }, { transform: "scale(1)" }], { duration: 820, delay: 70, easing: EASE, fill: "forwards" });
+      var appFwd = app.animate([{ transform: "scale(.958)" }, { transform: "scale(1)" }], { duration: 820, delay: 70, easing: EASE, fill: "forwards" });
       dlgBackdrop.classList.remove("on");
       var a = dlg.animate([
         { clipPath: "inset(0px 0px 0px 0px round 0px)" },
@@ -754,7 +833,7 @@
   });
 
   /* ==========================================================================
-     11. GALLERY CARDS: DAMPED 3D TILT, SHEEN & CORNER RETICLES
+     12. GALLERY CARDS: DAMPED 3D TILT, SHEEN & CORNER RETICLES
      ========================================================================== */
   var cards = $$(".card-btn");
   var cardEls = $$("#workGrid .card");
@@ -764,38 +843,42 @@
     if (fine && !reduce) {
       var wrap = $(".art-wrap", c);
       var sheen = $(".art-sheen", c);
-      var st = { wrap: wrap, sheen: sheen, rx: 0, ry: 0, trx: 0, try: 0, active: false };
+      var st = { wrap: wrap, sheen: sheen, rx: 0, ry: 0, trx: 0, try: 0, active: false, rect: null };
       cardStates.push(st);
+      c.addEventListener("pointerenter", function () {
+        st.rect = wrap.getBoundingClientRect();
+      });
       c.addEventListener("pointermove", function (e) {
-        var r = wrap.getBoundingClientRect();
+        var r = st.rect || wrap.getBoundingClientRect();
         var px = (e.clientX - r.left) / r.width;
         var py = (e.clientY - r.top) / r.height;
         st.try = clamp((px - 0.5) * 10, -6.5, 6.5);
         st.trx = clamp(-(py - 0.5) * 10, -6.5, 6.5);
         st.active = true;
-        if (sheen) {
+        if (sheen && !perfLite) {
           sheen.style.setProperty("--mx", (clamp(px, 0, 1) * 100).toFixed(1) + "%");
           sheen.style.setProperty("--my", (clamp(py, 0, 1) * 100).toFixed(1) + "%");
         }
       });
       c.addEventListener("pointerleave", function () {
-        st.trx = 0; st.try = 0; st.active = false;
+        st.trx = 0; st.try = 0; st.active = false; st.rect = null;
       });
     }
   });
 
   /* ==========================================================================
-     12. DUAL-LAYER PRECISION CURSOR & MAGNETIC ELEMENTS
+     13. DUAL-LAYER PRECISION CURSOR & MAGNETIC ELEMENTS
      ========================================================================== */
   var cur = $(".cursor"), curLabel = $("span", cur), curDot = $(".cursor-dot");
   var pointer = { x: -9999, y: -9999 };
-  var mx = -300, my = -300, cx = -300, cy = -300, started = false;
+  var mx = -300, my = -300, cx = -300, cy = -300, started = false, cursorMoving = false;
 
   addEventListener("pointermove", function (e) {
     if (e.pointerType === "touch") return;
     pointer.x = e.clientX; pointer.y = e.clientY;
     if (!fine || reduce) return;
     mx = e.clientX; my = e.clientY;
+    cursorMoving = true;
     if (!started) { cx = mx; cy = my; started = true; cur.classList.add("on"); curDot.classList.add("on"); }
     var t = e.target;
     var onDark = !!(t.closest(".dark") || t.closest(".dlg") || t.closest(".wave-curtain"));
@@ -823,52 +906,64 @@
     cur.classList.remove("on");
     curDot.classList.remove("on");
     started = false;
+    cursorMoving = false;
     pointer.x = pointer.y = -9999;
   });
 
   if (fine && !reduce) {
     $$("[data-mag]").forEach(function (b) {
+      var br = null;
+      b.addEventListener("pointerenter", function () { br = b.getBoundingClientRect(); });
       b.addEventListener("pointermove", function (e) {
-        var r = b.getBoundingClientRect();
+        var r = br || b.getBoundingClientRect();
         var dx = (e.clientX - r.left - r.width / 2) * 0.25;
         var dy = (e.clientY - r.top - r.height / 2) * 0.32;
         b.style.transform = "translate3d(" + dx.toFixed(1) + "px," + dy.toFixed(1) + "px,0)";
       });
-      b.addEventListener("pointerleave", function () { b.style.transform = ""; });
+      b.addEventListener("pointerleave", function () { b.style.transform = ""; br = null; });
     });
   }
 
   /* ==========================================================================
-     13. LIVING HERO FLOW FIELD (PRESERVED ATMOSPHERE)
+     14. LIVING HERO FLOW FIELD (ADAPTIVE DPR & PARTICLE BUDGET)
      ========================================================================== */
-  var cv = $("#flow"), fx = cv.getContext("2d");
-  var fw = 0, fh = 0, parts = [], ft = 0, heroVisible = true;
+  var fw = 0, fh = 0, parts = [], ft = 0, heroVisible = true, flowTick = 0;
   function newPart() { return { x: Math.random() * fw, y: Math.random() * fh, a: Math.random() < 0.35 ? 1 : 0, l: 80 + Math.random() * 160 }; }
   function fsize() {
-    var r = cv.getBoundingClientRect(), d = Math.min(devicePixelRatio || 1, 2);
+    var r = cv.getBoundingClientRect();
+    var maxDpr = perfLite ? 1 : 1.75;
+    var d = Math.min(devicePixelRatio || 1, maxDpr);
     fw = r.width; fh = r.height;
     cv.width = Math.max(1, Math.round(fw * d)); cv.height = Math.max(1, Math.round(fh * d));
     fx.setTransform(d, 0, 0, d, 0, 0);
     parts = [];
-    var n = Math.round(Math.min(620, (fw * fh) / 2300));
+    var cap = perfLite ? 180 : 520;
+    var divisor = perfLite ? 4800 : 2500;
+    var n = Math.round(Math.min(cap, (fw * fh) / divisor));
     for (var i = 0; i < n; i++) parts.push(newPart());
-    for (var k = 0; k < 170; k++) fstep(true);
+    var warm = perfLite ? 90 : 150;
+    for (var k = 0; k < warm; k++) fstep(true);
   }
   function ang(x, y) { return (Math.sin(x * 0.0042 + ft) + Math.cos(y * 0.0051 - ft * 0.8) + Math.sin((x + y) * 0.0027 + ft * 0.5)) * 1.05; }
   function fstep(prewarm) {
-    ft += 0.0035;
-    var rect = prewarm ? null : cv.getBoundingClientRect();
-    var px = rect ? pointer.x - rect.left : -9999, py = rect ? pointer.y - rect.top : -9999;
+    var stepSpeed = perfLite ? 1.65 : 1.15;
+    ft += perfLite ? 0.005 : 0.0035;
+    var px = prewarm ? -9999 : pointer.x - layout.cvLeft;
+    var py = prewarm ? -9999 : pointer.y - (layout.cvTop - scrollY);
     fx.globalCompositeOperation = "destination-out";
-    fx.fillStyle = "rgba(0,0,0,.045)";
+    fx.fillStyle = perfLite ? "rgba(0,0,0,.065)" : "rgba(0,0,0,.045)";
     fx.fillRect(0, 0, fw, fh);
     fx.globalCompositeOperation = "source-over";
     var p0 = new Path2D(), p1 = new Path2D();
     for (var i = 0; i < parts.length; i++) {
       var p = parts[i], a = ang(p.x, p.y);
-      var dx = p.x - px, dy = p.y - py, d = Math.sqrt(dx * dx + dy * dy);
-      if (d < 220) { var w = Math.pow(1 - d / 220, 2); a += (Math.atan2(dy, dx) + 1.5708 - a) * w * 0.8; }
-      var nx = p.x + Math.cos(a) * 1.15, ny = p.y + Math.sin(a) * 1.15;
+      var dx = p.x - px, dy = p.y - py, dSq = dx * dx + dy * dy;
+      if (dSq < 48400) {
+        var d = Math.sqrt(dSq);
+        var w = Math.pow(1 - d / 220, 2);
+        a += (Math.atan2(dy, dx) + 1.5708 - a) * w * 0.8;
+      }
+      var nx = p.x + Math.cos(a) * stepSpeed, ny = p.y + Math.sin(a) * stepSpeed;
       var path = p.a ? p1 : p0;
       path.moveTo(p.x, p.y); path.lineTo(nx, ny);
       p.x = nx; p.y = ny; p.l -= 1;
@@ -879,40 +974,54 @@
     fx.strokeStyle = "rgba(111,84,38,.6)"; fx.stroke(p1);
   }
   fsize();
-  addEventListener("resize", fsize);
-  if (window.ResizeObserver) { new ResizeObserver(function () { fsize(); }).observe($(".hero")); }
   new IntersectionObserver(function (es) { heroVisible = es[0].isIntersecting; }).observe($(".hero"));
-  if (document.fonts && document.fonts.ready) document.fonts.ready.then(function () { fsize(); measure(); });
 
   /* ==========================================================================
-     14. KINETIC MARQUEE
+     15. KINETIC MARQUEE (PAUSES AUTOMATICALLY WHEN OFF-SCREEN)
      ========================================================================== */
   var tracks = $$(".mq-track").map(function (el) { return { el: el, dir: parseFloat(el.dataset.dir), x: 0, w: 0 }; });
-  var mq = $("#mq"), mqSlow = 1, mqTargetSlow = 1;
+  var mq = $("#mq"), mqSlow = 1, mqTargetSlow = 1, mqVisible = true;
   mq.addEventListener("pointerenter", function () { mqTargetSlow = 0.25; });
   mq.addEventListener("pointerleave", function () { mqTargetSlow = 1; });
-  function measure() {
+  new IntersectionObserver(function (es) { mqVisible = es[0].isIntersecting; }).observe(mq);
+
+  function measureMarquee() {
     tracks.forEach(function (t) {
       t.w = t.el.firstElementChild.getBoundingClientRect().width;
       if (t.dir < 0) t.x = -t.w; else t.x = 0;
     });
   }
-  measure();
-  addEventListener("resize", measure);
+
+  var resizeTimer = null;
+  function onResize() {
+    clearTimeout(resizeTimer);
+    resizeTimer = setTimeout(function () {
+      fsize();
+      measureMarquee();
+      measureLayout();
+      activeId = null;
+      updateActive(scrollY);
+    }, 120);
+  }
+  addEventListener("resize", onResize, { passive: true });
+  if (document.fonts && document.fonts.ready) {
+    document.fonts.ready.then(function () { fsize(); measureMarquee(); measureLayout(); updateActive(scrollY); });
+  }
+  measureMarquee();
+  measureLayout();
 
   /* ==========================================================================
-     15. CONTINUOUS SCROLL CHOREOGRAPHY (BAND UNFOLDING + HERO SPLIT)
+     16. CONTINUOUS SCROLL CHOREOGRAPHY (ZERO REFLOW, DIRTY-FLAG GATED)
      ========================================================================== */
   var heroCopy = $("#heroCopy"), heroLines = $$(".hero .display .line");
-  var prog = $(".progress i"), badgeSvg = $("#badgeSvg"), badgeAngle = 0, archEl = $("#arch");
-  var artWraps = $$(".art-wrap"), artEls = $$(".art-wrap .art");
+  var prog = $(".progress i"), badgeSvg = $("#badgeSvg"), badgeAngle = 0;
 
-  function updateScrollChoreography() {
-    var y = scrollY;
+  function updateScrollChoreography(y) {
+    var vh = layout.vh;
 
     /* Hero split & depth recession on scroll */
-    if (y < innerHeight * 1.25) {
-      var hp = clamp(y / (innerHeight * 0.9), 0, 1);
+    if (y < vh * 1.25) {
+      var hp = clamp(y / (vh * 0.9), 0, 1);
       heroCopy.style.transform = "translate3d(0," + (y * 0.09).toFixed(1) + "px,0) scale(" + (1 - hp * 0.045).toFixed(4) + ")";
       heroCopy.style.opacity = (1 - hp * 0.56).toFixed(3);
       for (var li = 0; li < heroLines.length; li++) {
@@ -921,37 +1030,67 @@
       }
     }
 
-    /* Dark #about band continuous curved-portal unfold as it enters viewport */
+    /* Dark #about band continuous portal unfold (GPU-only scale on perfLite) */
     if (aboutSec && !reduce) {
-      var ar = aboutSec.getBoundingClientRect();
-      if (ar.top < innerHeight * 1.15 && ar.bottom > 0) {
-        var unfold = clamp(1 - (ar.top - innerHeight * 0.06) / (innerHeight * 0.78), 0, 1);
+      var aTop = layout.aboutTop - y;
+      var aBot = layout.aboutBottom - y;
+      if (aTop < vh * 1.15 && aBot > 0) {
+        var unfold = clamp(1 - (aTop - vh * 0.06) / (vh * 0.78), 0, 1);
         var e = 1 - Math.pow(1 - unfold, 3);
         var sc = 0.94 + 0.06 * e;
-        var rad = (1 - e) * 44;
         aboutSec.style.transform = e > 0.998 ? "" : "scale(" + sc.toFixed(4) + ")";
-        aboutSec.style.borderTopLeftRadius = rad > 0.5 ? rad.toFixed(1) + "px" : "";
-        aboutSec.style.borderTopRightRadius = rad > 0.5 ? rad.toFixed(1) + "px" : "";
+        if (!perfLite) {
+          var rad = (1 - e) * 44;
+          aboutSec.style.borderTopLeftRadius = rad > 0.5 ? rad.toFixed(1) + "px" : "";
+          aboutSec.style.borderTopRightRadius = rad > 0.5 ? rad.toFixed(1) + "px" : "";
+        }
+      }
+    }
+
+    /* Card artwork parallax (using cached bounds) */
+    for (var q = 0; q < artEls.length; q++) {
+      var a = layout.arts[q];
+      if (!a) continue;
+      var top = a.top - y;
+      if (top + a.height > 0 && top < vh) {
+        var pp = clamp((top + a.height / 2 - vh / 2) / vh, -0.8, 0.8);
+        artEls[q].style.setProperty("--py", (-pp * 24).toFixed(1) + "px");
       }
     }
 
     /* Arch subtle scroll parallax */
     if (archEl) {
-      var arcR = archEl.getBoundingClientRect();
-      if (arcR.bottom > 0 && arcR.top < innerHeight) {
-        var ap = clamp((arcR.top + arcR.height / 2 - innerHeight / 2) / innerHeight, -0.8, 0.8);
+      var arcTop = layout.archTop - y;
+      if (arcTop + layout.archH > 0 && arcTop < vh) {
+        var ap = clamp((arcTop + layout.archH / 2 - vh / 2) / vh, -0.8, 0.8);
         archEl.style.transform = "translate3d(0," + (-ap * 28).toFixed(1) + "px,0)";
       }
     }
+
+    prog.style.transform = "scaleX(" + clamp(y / layout.maxScroll, 0, 1).toFixed(4) + ")";
   }
 
   /* ==========================================================================
-     16. MASTER 60FPS ANIMATION LOOP
+     17. MASTER 60FPS LOOP WITH TAB-VISIBILITY PAUSE & FPS WATCHDOG
      ========================================================================== */
-  var lastY = scrollY, vel = 0;
+  var lastY = scrollY, vel = 0, rafId = 0, pageHidden = document.hidden;
+  var prevNow = 0, slowFrames = 0, sampledFrames = 0;
 
-  function frame() {
-    /* smooth desktop wheel inertia step */
+  function frame(now) {
+    if (pageHidden) { rafId = 0; return; }
+
+    /* Runtime FPS watchdog: only checks once preloader finishes & not already perfLite */
+    if (!perfLite && introDone && prevNow && sampledFrames < 90) {
+      var dt = now - prevNow;
+      if (dt > 27 && dt < 200) slowFrames++;
+      sampledFrames++;
+      if (sampledFrames >= 45 && slowFrames / sampledFrames > 0.45) {
+        enablePerfLite();
+      }
+    }
+    prevNow = now;
+
+    /* Smooth desktop wheel inertia step */
     if (wheelActive) {
       var diff = wheelTarget - wheelCurr;
       if (Math.abs(diff) > 0.35) {
@@ -965,40 +1104,49 @@
     }
 
     var y = scrollY;
-    vel += ((y - lastY) - vel) * 0.12; lastY = y;
+    var dy = y - lastY;
+    vel += (dy - vel) * 0.12;
+    lastY = y;
+    var scrollMoving = Math.abs(dy) > 0.05 || Math.abs(vel) > 0.08;
 
-    /* marquee velocity + hover slowdown */
-    mqSlow += (mqTargetSlow - mqSlow) * 0.08;
-    var sp = (0.7 + Math.min(Math.abs(vel), 60) * 0.24) * mqSlow;
-    tracks.forEach(function (t) {
-      if (!t.w) return;
-      t.x -= t.dir * sp;
-      if (t.dir > 0 && t.x <= -t.w) t.x += t.w;
-      if (t.dir < 0 && t.x >= 0) t.x -= t.w;
-      t.el.style.transform = "translate3d(" + t.x.toFixed(2) + "px,0,0)";
-    });
-    mq.style.transform = "skewX(" + clamp(-vel * 0.12, -6, 6).toFixed(2) + "deg)";
+    /* Marquee runs ONLY when visible in viewport */
+    if (mqVisible) {
+      mqSlow += (mqTargetSlow - mqSlow) * 0.08;
+      var sp = (0.7 + Math.min(Math.abs(vel), 60) * 0.24) * mqSlow;
+      for (var ti = 0; ti < tracks.length; ti++) {
+        var t = tracks[ti];
+        if (!t.w) continue;
+        t.x -= t.dir * sp;
+        if (t.dir > 0 && t.x <= -t.w) t.x += t.w;
+        if (t.dir < 0 && t.x >= 0) t.x -= t.w;
+        t.el.style.transform = "translate3d(" + t.x.toFixed(2) + "px,0,0)";
+      }
+      if (scrollMoving) {
+        mq.style.transform = "skewX(" + clamp(-vel * 0.12, -6, 6).toFixed(2) + "deg)";
+      }
+    }
 
-    /* scroll-velocity rotating badge */
+    /* Scroll-velocity rotating badge (only when hero visible) */
     if (badgeSvg && heroVisible) {
       badgeAngle = (badgeAngle + 0.24 + clamp(vel * 0.1, -4.5, 4.5)) % 360;
       badgeSvg.style.transform = "rotate(" + badgeAngle.toFixed(2) + "deg)";
     }
 
-    /* gallery card parallax, subtle velocity column lag & damped 3D tilt */
-    for (var q = 0; q < artEls.length; q++) {
-      var rr = artWraps[q].getBoundingClientRect();
-      if (rr.bottom > 0 && rr.top < innerHeight) {
-        var pp = clamp((rr.top + rr.height / 2 - innerHeight / 2) / innerHeight, -0.8, 0.8);
-        artEls[q].style.setProperty("--py", (-pp * 24).toFixed(1) + "px");
+    /* Scroll choreography runs ONLY when scroll position or velocity is changing */
+    if (scrollMoving) {
+      updateScrollChoreography(y);
+      updateStatement(y);
+      updateActive(y);
+
+      if (!perfLite && layout.vw > 900) {
+        for (var ci = 1; ci < cardEls.length; ci++) {
+          var lag = clamp(vel * (ci === 2 ? 0.42 : 0.22), -16, 16);
+          cardEls[ci].style.transform = Math.abs(lag) > 0.15 ? "translate3d(0," + lag.toFixed(1) + "px,0)" : "";
+        }
       }
     }
-    if (innerWidth > 900) {
-      for (var ci = 1; ci < cardEls.length; ci++) {
-        var lag = clamp(vel * (ci === 2 ? 0.42 : 0.22), -16, 16);
-        cardEls[ci].style.transform = Math.abs(lag) > 0.1 ? "translate3d(0," + lag.toFixed(1) + "px,0)" : "";
-      }
-    }
+
+    /* Damped 3D card tilt (runs only while hovering or settling back to 0) */
     for (var c = 0; c < cardStates.length; c++) {
       var st = cardStates[c];
       if (st.active || Math.abs(st.rx) > 0.02 || Math.abs(st.ry) > 0.02) {
@@ -1009,30 +1157,38 @@
       }
     }
 
-    /* scroll progress & band choreography */
-    prog.style.transform = "scaleX(" + clamp(y / Math.max(1, root.scrollHeight - innerHeight), 0, 1).toFixed(4) + ")";
-    updateScrollChoreography();
-    updateStatement();
-    updateActive();
-
-    /* dual-layer cursor smoothing */
-    if (fine && started) {
+    /* Dual-layer cursor smoothing (sleeps once settled on pointer) */
+    if (fine && started && cursorMoving) {
       cx += (mx - cx) * 0.18; cy += (my - cy) * 0.18;
       cur.style.transform = "translate3d(" + cx.toFixed(1) + "px," + cy.toFixed(1) + "px,0) translate(-50%,-50%)";
       curDot.style.transform = "translate3d(" + mx.toFixed(1) + "px," + my.toFixed(1) + "px,0) translate(-50%,-50%)";
+      if (Math.abs(mx - cx) < 0.2 && Math.abs(my - cy) < 0.2) cursorMoving = false;
     }
 
-    if (heroVisible) fstep(false);
-    requestAnimationFrame(frame);
+    /* Hero flow field (30fps throttle on perfLite, pauses off-screen) */
+    if (heroVisible) {
+      flowTick++;
+      if (!perfLite || (flowTick & 1) === 0) fstep(false);
+    }
+
+    rafId = requestAnimationFrame(frame);
   }
 
-  updateScrollChoreography();
-  updateActive();
-  updateStatement();
-  if (!reduce) requestAnimationFrame(frame);
+  document.addEventListener("visibilitychange", function () {
+    pageHidden = document.hidden;
+    prevNow = 0;
+    if (!pageHidden && !reduce && !rafId) {
+      rafId = requestAnimationFrame(frame);
+    }
+  });
+
+  updateScrollChoreography(scrollY);
+  updateActive(scrollY);
+  updateStatement(scrollY);
+  if (!reduce) rafId = requestAnimationFrame(frame);
 
   /* ==========================================================================
-     17. COPY EMAIL MORPHING CHECKMARK
+     18. COPY EMAIL MORPHING CHECKMARK
      ========================================================================== */
   var copyBtn = $("#copy"), addr = $("#addr"), copyLabel = $("#copyLabel"), copyTimer = null;
   copyBtn.addEventListener("click", async function () {
