@@ -355,24 +355,46 @@ html.nol .loader { display: none !important; }
   pointer-events: none;
 }
 
-/* ---------- 8. Automatic Low-End Device Tier (html.perf-lite) ----------
-   Preserves ALL signature transitions (silk-wave preloader & page curtains,
-   3D split text, FLIP modals, horizontal wipes) while trimming only heavy
-   full-screen GPU shaders/blends so low-end GPUs stay locked at 60fps. */
-html.perf-lite .grain {
-  display: none;
+/* ---------- 8. Mobile & Touch GPU Optimization (Applied From Frame 0) ----------
+   Eliminates mobile scroll lag (full-screen mix-blend-mode, backdrop-filter
+   repaints, and continuous glow layer recompositing) right from initial paint
+   so the background stays completely steady and touch scrolling hits 60fps. */
+@media (hover: none), (pointer: coarse) {
+  .glow {
+    animation: none;
+    width: 96vw;
+    height: 96vw;
+    left: -30vw;
+    top: -26vw;
+  }
+  .glow.b {
+    left: auto;
+    top: auto;
+    right: -32vw;
+    bottom: -28vw;
+  }
+  .grain {
+    mix-blend-mode: normal;
+    opacity: .03;
+  }
+  .nav {
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+    background: rgba(151, 164, 156, .92);
+  }
+  .nav.on-dark {
+    background: rgba(42, 53, 49, .92);
+  }
+  .art-sheen,
+  .art-reticle {
+    display: none;
+  }
+  .band-portal {
+    box-shadow: none;
+  }
 }
-html.perf-lite .glow {
-  animation: none;
-}
-html.perf-lite .nav {
-  -webkit-backdrop-filter: none;
-  backdrop-filter: none;
-  background: rgba(151, 164, 156, .92);
-}
-html.perf-lite .nav.on-dark {
-  background: rgba(42, 53, 49, .92);
-}
+
+/* Low-end desktop hardware detected upfront (never snaps background mid-scroll) */
 html.perf-lite .art-sheen {
   display: none;
 }

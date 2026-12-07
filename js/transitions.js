@@ -24,19 +24,19 @@
   var frameEl = $("#frame");
   var reduce = matchMedia("(prefers-reduced-motion: reduce)").matches;
   var fine = matchMedia("(hover: hover) and (pointer: fine)").matches;
+  var isTouch = !fine;
 
-  /* ---------- adaptive low-end hardware detection ---------- */
+  /* ---------- adaptive low-end & mobile hardware budget (set at frame 0) ---------- */
   var cores = navigator.hardwareConcurrency || 8;
   var mem = navigator.deviceMemory || 8;
   var saveData = !!(navigator.connection && navigator.connection.saveData);
-  var perfLite = saveData || cores <= 4 || mem <= 4;
+  var perfLite = isTouch || saveData || cores <= 4 || mem <= 4;
   if (perfLite) root.classList.add("perf-lite");
 
   function enablePerfLite() {
     if (perfLite) return;
     perfLite = true;
-    root.classList.add("perf-lite");
-    fsize();
+    /* Silently throttle canvas rate only — never snap background styles mid-scroll */
   }
 
   var EASE = "cubic-bezier(.76,0,.24,1)";
@@ -992,16 +992,24 @@
     });
   }
 
-  var resizeTimer = null;
+  var resizeTimer = null, lastWinW = innerWidth;
   function onResize() {
     clearTimeout(resizeTimer);
     resizeTimer = setTimeout(function () {
+      var w = innerWidth;
+      if (w === lastWinW) {
+        /* Height-only resize (e.g. mobile URL bar collapse/expand): keep canvas untouched */
+        layout.vh = innerHeight;
+        layout.maxScroll = Math.max(1, root.scrollHeight - innerHeight);
+        return;
+      }
+      lastWinW = w;
       fsize();
       measureMarquee();
       measureLayout();
       activeId = null;
       updateActive(scrollY);
-    }, 120);
+    }, 140);
   }
   addEventListener("resize", onResize, { passive: true });
   if (document.fonts && document.fonts.ready) {
@@ -1017,9 +1025,16 @@
   var prog = $(".progress i"), badgeSvg = $("#badgeSvg"), badgeAngle = 0;
 
   function updateScrollChoreography(y) {
+    prog.style.transform = "scaleX(" + clamp(y / layout.maxScroll, 0, 1).toFixed(4) + ")";
+
+    /* On touch mobile, let native compositor scrolling stay locked at 60fps
+       with zero background/edge shifts (preloader, silk-wave curtains, 3D split
+       typography, FLIP modals & marquee all stay fully active). */
+    if (isTouch) return;
+
     var vh = layout.vh;
 
-    /* Hero split & depth recession on scroll */
+    /* Hero split & depth recession on desktop scroll */
     if (y < vh * 1.25) {
       var hp = clamp(y / (vh * 0.9), 0, 1);
       heroCopy.style.transform = "translate3d(0," + (y * 0.09).toFixed(1) + "px,0) scale(" + (1 - hp * 0.045).toFixed(4) + ")";
@@ -1030,7 +1045,7 @@
       }
     }
 
-    /* Dark #about band continuous portal unfold (GPU-only scale on perfLite) */
+    /* Dark #about band continuous portal unfold on desktop */
     if (aboutSec && !reduce) {
       var aTop = layout.aboutTop - y;
       var aBot = layout.aboutBottom - y;
@@ -1047,14 +1062,14 @@
       }
     }
 
-    /* Card artwork parallax (using cached bounds) */
+    /* Card artwork parallax (direct compositor translate, zero CSS-var invalidation) */
     for (var q = 0; q < artEls.length; q++) {
       var a = layout.arts[q];
       if (!a) continue;
       var top = a.top - y;
       if (top + a.height > 0 && top < vh) {
         var pp = clamp((top + a.height / 2 - vh / 2) / vh, -0.8, 0.8);
-        artEls[q].style.setProperty("--py", (-pp * 24).toFixed(1) + "px");
+        artEls[q].style.translate = "0 " + (-pp * 24).toFixed(1) + "px";
       }
     }
 
@@ -1066,8 +1081,6 @@
         archEl.style.transform = "translate3d(0," + (-ap * 28).toFixed(1) + "px,0)";
       }
     }
-
-    prog.style.transform = "scaleX(" + clamp(y / layout.maxScroll, 0, 1).toFixed(4) + ")";
   }
 
   /* ==========================================================================
