@@ -61,9 +61,7 @@ body{
   font:400 1rem/1.65 var(--body);
   -webkit-font-smoothing:antialiased;
   -moz-osx-font-smoothing:grayscale;
-  padding-block:0;
-  padding-left:max(16px,env(safe-area-inset-left,0px));
-  padding-right:max(16px,env(safe-area-inset-right,0px));
+  padding:0;
   overflow-x:clip;
 }
 img{max-width:100%}
@@ -74,14 +72,19 @@ button{font:inherit;color:inherit}
 .dark ::selection{background:rgba(205,179,130,.28);color:var(--on-deep)}
 :focus-visible{outline:2px solid var(--accent);outline-offset:3px;border-radius:6px}
 .mono{font:500 .75rem/1.4 var(--mono);letter-spacing:.12em;text-transform:uppercase}
-.page{max-width:1240px;margin:0 auto}
+.page{
+  max-width:1272px;
+  margin:0 auto;
+  padding-left:max(16px,env(safe-area-inset-left,0px));
+  padding-right:max(16px,env(safe-area-inset-right,0px));
+}
 #app{
   position:relative;
   z-index:1;
   overflow-x:clip;
   transform-origin:center top;
 }
-.band{margin-inline:calc(50% - 50vw);padding-inline:calc(50vw - 50%)}
+.band{width:100%}
 .dark{
   --bg:var(--deep);
   --ink:var(--on-deep);
@@ -1111,6 +1114,6 @@ button{font:inherit;color:inherit}
   <div class="dlg-in"></div>
 </div>
 
-<script defer src="./js/transitions.js?v=4"></script>
+<script defer src="./js/transitions.js?v=5"></script>
 </body>
 </html>

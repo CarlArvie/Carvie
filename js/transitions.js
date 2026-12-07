@@ -1046,8 +1046,8 @@
       }
     }
 
-    /* Dark #about band continuous portal unfold on desktop */
-    if (aboutSec && !reduce) {
+    /* Dark #about band continuous portal unfold on wide desktop */
+    if (aboutSec && !reduce && layout.vw >= 900) {
       var aTop = layout.aboutTop - y;
       var aBot = layout.aboutBottom - y;
       if (aTop < vh * 1.15 && aBot > 0) {
@@ -1061,6 +1061,10 @@
           aboutSec.style.borderTopRightRadius = rad > 0.5 ? rad.toFixed(1) + "px" : "";
         }
       }
+    } else if (aboutSec && aboutSec.style.transform) {
+      aboutSec.style.transform = "";
+      aboutSec.style.borderTopLeftRadius = "";
+      aboutSec.style.borderTopRightRadius = "";
     }
 
     /* Card artwork parallax (direct compositor translate, zero CSS-var invalidation) */
