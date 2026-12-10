@@ -28,8 +28,8 @@
 .split-mask {
   display: inline-block;
   overflow: hidden;
-  padding-bottom: .18em;
-  margin-bottom: -.18em;
+  padding: .14em .15em .26em .1em;
+  margin: -.14em -.15em -.26em -.1em;
   vertical-align: top;
 }
 .split-char {

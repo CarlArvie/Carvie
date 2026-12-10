@@ -1,0 +1,2439 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#050608">
+<title>Second Keyboard Macro Studio — Precision User-Mode Macro Engine</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=Newsreader:ital,opsz,wght@1,6..72,300;1,6..72,400&family=Schibsted+Grotesk:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+/* ==========================================================================
+   SECOND KEYBOARD MACRO STUDIO
+   Aesthetic: Obsidian & Brushed Titanium Hardware Luxury (Leica × B&O × Pro Studio)
+   Motion Philosophy: Zero generic scroll-fade-ins. Everything is solid and
+   immediately legible; motion is mechanical, tactile, and hardware-authentic
+   (matrix LED waves, vernier depth rail, sliding selector detents, live
+   keystroke actuation, and synced pipeline signal flow).
+   Performance: Strictly GPU transform & opacity. Zero backdrop-filter,
+   zero SVG noise, zero pointermove listeners, zero scroll layout-thrashing.
+   ========================================================================== */
+:root{
+  --bg:#050608;
+  --bg-alt:#080a0e;
+  --surface:#0e1016;
+  --surface-2:#141720;
+  --surface-3:#1c202c;
+  --line:rgba(255,255,255,.07);
+  --line-2:rgba(255,255,255,.135);
+  --line-3:rgba(255,255,255,.24);
+  --ink:#f4f4f6;
+  --ink-2:#a2a7b6;
+  --ink-3:#666c7e;
+  --ti:#dfd3bc;
+  --ti-dim:#9e917a;
+  --ti-line:rgba(223,211,188,.34);
+  --ti-soft:rgba(223,211,188,.08);
+  --accent:#6b74ff;
+  --accent-soft:rgba(107,116,255,.13);
+  --accent-line:rgba(107,116,255,.48);
+  --green:#2dd483;
+  --green-soft:rgba(45,212,131,.1);
+  --amber:#f0a943;
+  --rose:#f05a74;
+  --teal:#2cc4bc;
+  --violet:#a78bfa;
+  --blue:#58a6ff;
+  --font-sans:"Schibsted Grotesk",-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;
+  --font-serif:"Newsreader",Georgia,serif;
+  --font-mono:"IBM Plex Mono",ui-monospace,"Cascadia Mono",Consolas,monospace;
+  --ease:cubic-bezier(.16,1,.3,1);
+  --ease-mech:cubic-bezier(.22,1,.36,1);
+  --wrap:1220px;
+  color-scheme:dark;
+}
+
+*,*::before,*::after{box-sizing:border-box}
+html{
+  background:var(--bg);
+  color:var(--ink);
+  -webkit-text-size-adjust:100%;
+  scrollbar-width:none;
+  -ms-overflow-style:none;
+}
+html::-webkit-scrollbar,
+body::-webkit-scrollbar,
+.kbd-scroll::-webkit-scrollbar,
+.seg::-webkit-scrollbar,
+.ex-list::-webkit-scrollbar{
+  display:none;
+  width:0;
+  height:0;
+}
+body{
+  margin:0;
+  background:var(--bg);
+  color:var(--ink);
+  font:400 16px/1.64 var(--font-sans);
+  -webkit-font-smoothing:antialiased;
+  -moz-osx-font-smoothing:grayscale;
+  overflow-x:clip;
+  scrollbar-width:none;
+  -ms-overflow-style:none;
+}
+.kbd-scroll,.seg,.ex-list{scrollbar-width:none;-ms-overflow-style:none}
+a{color:inherit}
+button{font:inherit;color:inherit}
+p{margin:0}
+code,.mono{font-family:var(--font-mono)}
+[hidden]{display:none!important}
+:focus-visible{outline:2px solid var(--ti);outline-offset:3px;border-radius:4px}
+::selection{background:rgba(223,211,188,.25);color:#fff}
+section{scroll-margin-top:76px}
+
+.wrap{
+  position:relative;
+  max-width:var(--wrap);
+  margin-inline:auto;
+  padding-inline:clamp(20px,4vw,44px);
+}
+.band{
+  position:relative;
+  padding-block:clamp(92px,11.5vw,152px);
+  overflow:clip;
+}
+.band.alt{
+  background:linear-gradient(180deg,#090b10 0%,#06070a 100%);
+}
+/* Crisp sculpted titanium section seam (always solid, zero scroll pop-in) */
+.band::before{
+  content:"";
+  position:absolute;
+  top:0;
+  left:0;
+  right:0;
+  height:1px;
+  background:linear-gradient(90deg,transparent 0%,var(--line) 16%,var(--ti-line) 50%,var(--line) 84%,transparent 100%);
+  pointer-events:none;
+}
+
+/* Subtle etched architectural chapter numeral behind section headers (continuous scroll parallax) */
+.bg-num{
+  position:absolute;
+  top:clamp(36px,6vw,78px);
+  right:clamp(24px,5vw,64px);
+  font:300 clamp(7rem,16vw,15rem)/.82 var(--font-serif);
+  font-style:italic;
+  letter-spacing:-.04em;
+  color:rgba(223,211,188,.034);
+  user-select:none;
+  pointer-events:none;
+  will-change:transform;
+}
+
+/* ---------- Precision Vernier Chapter Detent Ruler (Desktop Right Edge) ---------- */
+.vernier{
+  position:fixed;
+  right:20px;
+  top:50%;
+  transform:translate3d(0,-50%,0);
+  z-index:30;
+  display:flex;
+  flex-direction:column;
+  align-items:flex-end;
+  gap:2px;
+  padding:8px 0;
+}
+.vernier-track{
+  position:relative;
+  display:flex;
+  flex-direction:column;
+  gap:14px;
+  padding-right:10px;
+  border-right:1px solid var(--line);
+}
+.vernier-needle{
+  position:absolute;
+  right:-1.5px;
+  top:0;
+  width:2px;
+  height:14px;
+  border-radius:2px;
+  background:var(--ti);
+  box-shadow:0 0 10px rgba(223,211,188,.7);
+  transform:translate3d(0,0,0);
+  will-change:transform;
+  pointer-events:none;
+}
+.v-tick{
+  position:relative;
+  display:inline-flex;
+  align-items:center;
+  gap:8px;
+  border:0;
+  background:none;
+  padding:2px 0;
+  cursor:pointer;
+  font:500 9.5px/1 var(--font-mono);
+  letter-spacing:.12em;
+  color:var(--ink-3);
+  transition:color .2s var(--ease);
+}
+.v-tick::after{
+  content:"";
+  width:6px;
+  height:1px;
+  background:var(--line-2);
+  transition:width .25s var(--ease),background-color .25s var(--ease);
+}
+.v-tick:hover{color:var(--ink)}
+.v-tick:hover::after{width:12px;background:var(--line-3)}
+.v-tick.active{color:var(--ti)}
+.v-tick.active::after{width:14px;background:var(--ti)}
+@media (max-width:1360px){.vernier{display:none}}
+
+/* ---------- Editorial Luxury Typography ---------- */
+.kicker{
+  display:inline-flex;
+  align-items:center;
+  gap:14px;
+  font:500 11px/1 var(--font-mono);
+  letter-spacing:.2em;
+  text-transform:uppercase;
+  color:var(--ti-dim);
+}
+.kicker b{color:var(--ti);font-weight:500}
+.kicker::before{
+  content:"";
+  width:24px;
+  height:1px;
+  background:linear-gradient(90deg,var(--ti),transparent);
+}
+h1,h2,h3{
+  font-family:var(--font-sans);
+  margin:0;
+  text-wrap:balance;
+}
+h2{
+  margin-top:20px;
+  font-weight:400;
+  font-size:clamp(2.15rem,4.5vw,3.9rem);
+  line-height:1.03;
+  letter-spacing:-.042em;
+  max-width:18.5ch;
+}
+h2 em{
+  font-family:var(--font-serif);
+  font-style:italic;
+  font-weight:300;
+  letter-spacing:-.015em;
+  color:var(--ti);
+  padding-right:.04em;
+}
+h3{font-weight:500;letter-spacing:-.022em}
+.lede{
+  margin-top:22px;
+  color:var(--ink-2);
+  font-size:clamp(1rem,1.25vw,1.14rem);
+  line-height:1.68;
+  max-width:56ch;
+}
+.fine{
+  margin-top:24px;
+  color:var(--ink-3);
+  font-size:14px;
+  line-height:1.62;
+  max-width:56ch;
+}
+
+/* ---------- Machined Luxury Buttons ---------- */
+.btn{
+  position:relative;
+  display:inline-flex;
+  align-items:center;
+  justify-content:center;
+  gap:10px;
+  height:48px;
+  padding:0 24px;
+  border-radius:999px;
+  border:1px solid var(--line-2);
+  background:linear-gradient(180deg,rgba(255,255,255,.045),rgba(255,255,255,.012));
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.08);
+  color:var(--ink);
+  font:500 14px/1 var(--font-sans);
+  letter-spacing:-.01em;
+  text-decoration:none;
+  cursor:pointer;
+  transition:border-color .25s var(--ease),background-color .25s var(--ease),transform .25s var(--ease),box-shadow .25s var(--ease);
+}
+.btn:hover{
+  border-color:var(--ti-line);
+  background:linear-gradient(180deg,rgba(223,211,188,.1),rgba(223,211,188,.025));
+  transform:translateY(-1px);
+}
+.btn:active{transform:translateY(1px)}
+.btn.primary{
+  border-color:rgba(255,255,255,.25);
+  background:linear-gradient(180deg,#faf7f0 0%,#e5dac5 100%);
+  color:#08090c;
+  box-shadow:0 16px 38px -18px rgba(223,211,188,.55),inset 0 1px 0 rgba(255,255,255,.9);
+}
+.btn.primary:hover{
+  background:linear-gradient(180deg,#ffffff 0%,#eee4d2 100%);
+  border-color:rgba(255,255,255,.5);
+  box-shadow:0 20px 44px -16px rgba(223,211,188,.7),inset 0 1px 0 #fff;
+  transform:translateY(-2px);
+}
+.btn.sm{height:36px;padding:0 16px;font-size:13px}
+
+/* ---------- Header (Matte Obsidian — Zero backdrop-filter lag) ---------- */
+header.site{
+  position:sticky;
+  top:0;
+  z-index:40;
+  background:rgba(5,6,8,.95);
+  border-bottom:1px solid var(--line);
+  transition:border-color .3s var(--ease);
+}
+header.site.scrolled{border-bottom-color:rgba(223,211,188,.14)}
+.progress-track{
+  position:absolute;
+  left:0;
+  right:0;
+  bottom:-1px;
+  height:1px;
+  overflow:hidden;
+  pointer-events:none;
+}
+#prog{
+  height:100%;
+  width:100%;
+  background:linear-gradient(90deg,var(--accent),var(--ti));
+  transform-origin:0 50%;
+  transform:scaleX(0);
+  will-change:transform;
+}
+.bar{
+  display:flex;
+  align-items:center;
+  justify-content:space-between;
+  gap:20px;
+  height:62px;
+}
+.brand{
+  display:inline-flex;
+  align-items:center;
+  gap:12px;
+  text-decoration:none;
+  min-width:0;
+}
+.mark{
+  width:32px;
+  height:32px;
+  flex:none;
+  border-radius:8px;
+  border:1px solid var(--ti-line);
+  background:linear-gradient(160deg,#1a1e2a,#0b0d12);
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.12);
+  display:grid;
+  place-items:center;
+}
+.brand b{
+  font:500 14.5px/1 var(--font-sans);
+  letter-spacing:-.02em;
+  white-space:nowrap;
+}
+.brand b span{color:var(--ink-3);font-weight:400;margin-left:4px}
+nav.links{display:flex;align-items:center;gap:26px}
+nav.links a{
+  position:relative;
+  font:400 13px/1 var(--font-sans);
+  color:var(--ink-2);
+  text-decoration:none;
+  padding:8px 0;
+  transition:color .2s;
+}
+nav.links a::after{
+  content:"";
+  position:absolute;
+  left:0;
+  right:0;
+  bottom:0;
+  height:1px;
+  background:var(--ti);
+  transform:scaleX(0);
+  transform-origin:0 50%;
+  transition:transform .32s var(--ease);
+}
+nav.links a:hover,
+nav.links a.active{color:var(--ink)}
+nav.links a.active::after,
+nav.links a:hover::after{transform:scaleX(1)}
+
+.nav-right{display:flex;align-items:center;gap:14px}
+.chapter-tag{
+  font:500 10.5px/1 var(--font-mono);
+  color:var(--ti-dim);
+  letter-spacing:.12em;
+  text-transform:uppercase;
+  padding:7px 11px;
+  border:1px solid var(--line);
+  border-radius:999px;
+  background:var(--surface);
+  min-width:132px;
+  text-align:center;
+}
+@media (max-width:1040px){.chapter-tag{display:none}}
+@media (max-width:860px){nav.links{display:none}.brand b span{display:none}}
+
+/* ---------- Hero Studio Stage (Instant Legibility + Architectural Light) ---------- */
+.hero{
+  position:relative;
+  padding-block:clamp(64px,8.5vw,118px) clamp(56px,7vw,94px);
+  overflow:clip;
+  background:
+    radial-gradient(65% 42% at 50% -6%,rgba(223,211,188,.085) 0%,rgba(107,116,255,.045) 42%,transparent 74%),
+    radial-gradient(45% 36% at 86% 18%,rgba(107,116,255,.065) 0%,transparent 70%);
+}
+.hero-content{will-change:transform,opacity}
+.hero-grid{
+  display:grid;
+  grid-template-columns:minmax(0,1fr) 268px;
+  gap:clamp(32px,5vw,76px);
+  align-items:end;
+}
+@media (max-width:960px){.hero-grid{grid-template-columns:minmax(0,1fr)}}
+
+.hero h1{
+  margin-top:24px;
+  font-weight:400;
+  font-size:clamp(3rem,6.8vw,6rem);
+  line-height:.96;
+  letter-spacing:-.048em;
+  max-width:13.5ch;
+}
+.hero h1 em{
+  font-family:var(--font-serif);
+  font-style:italic;
+  font-weight:300;
+  letter-spacing:-.02em;
+  color:var(--ti);
+  padding-right:.05em;
+}
+.hero .lede{max-width:54ch;margin-top:26px}
+.cta{display:flex;flex-wrap:wrap;gap:12px;margin-top:32px}
+
+.hero-meta{
+  border-left:1px solid var(--line-2);
+  padding-left:24px;
+  display:flex;
+  flex-direction:column;
+  gap:18px;
+}
+@media (max-width:960px){
+  .hero-meta{
+    border-left:0;
+    border-top:1px solid var(--line);
+    padding-left:0;
+    padding-top:22px;
+    flex-direction:row;
+    flex-wrap:wrap;
+    gap:16px 32px;
+  }
+}
+.meta-row{display:flex;flex-direction:column;gap:4px}
+.meta-row dt{
+  font:500 10px/1 var(--font-mono);
+  letter-spacing:.16em;
+  text-transform:uppercase;
+  color:var(--ink-3);
+}
+.meta-row dd{
+  margin:0;
+  font:500 13px/1.3 var(--font-mono);
+  color:var(--ink-2);
+}
+.meta-row dd.live{
+  display:inline-flex;
+  align-items:center;
+  gap:8px;
+  color:var(--ink);
+}
+.led{
+  width:7px;
+  height:7px;
+  border-radius:50%;
+  background:var(--green);
+  box-shadow:0 0 10px rgba(45,212,131,.7);
+  flex:none;
+}
+
+.telemetry-strip{
+  position:relative;
+  margin-top:clamp(42px,5.5vw,66px);
+  padding-top:18px;
+  border-top:1px solid transparent;
+  background-image:linear-gradient(90deg,var(--ti-line),var(--line-2) 45%,transparent 100%);
+  background-size:100% 1px;
+  background-repeat:no-repeat;
+  display:flex;
+  flex-wrap:wrap;
+  align-items:center;
+  justify-content:space-between;
+  gap:12px 24px;
+  font:400 11.5px/1.4 var(--font-mono);
+  color:var(--ink-3);
+}
+.telemetry-strip .item{display:inline-flex;align-items:center;gap:9px}
+.telemetry-strip b{color:var(--ti);font-weight:500}
+
+/* ---------- Machined Titanium-Edge Surface Helper ---------- */
+.lux-card{
+  position:relative;
+  border:1px solid var(--line-2);
+  background:linear-gradient(180deg,var(--surface-2) 0%,var(--surface) 100%);
+  box-shadow:0 30px 70px -42px rgba(0,0,0,.95),inset 0 1px 0 rgba(255,255,255,.075);
+}
+.lux-card::before{
+  content:"";
+  position:absolute;
+  top:-1px;
+  left:12%;
+  right:12%;
+  height:1px;
+  background:linear-gradient(90deg,transparent,rgba(223,211,188,.55) 50%,transparent);
+  pointer-events:none;
+}
+
+/* ---------- Interactive 75% Hardware Keyboard Chassis ---------- */
+.deck-perspective{
+  margin-top:clamp(38px,5vw,60px);
+  perspective:1800px;
+}
+.shell{
+  position:relative;
+  border-radius:20px;
+  padding:clamp(14px,2vw,24px);
+  border:1px solid var(--line-2);
+  background:
+    radial-gradient(60% 45% at 50% 0%,rgba(223,211,188,.055),transparent 70%),
+    linear-gradient(180deg,#12151e 0%,#090b10 100%);
+  box-shadow:
+    0 52px 110px -46px rgba(0,0,0,.98),
+    inset 0 1px 0 rgba(255,255,255,.11),
+    inset 0 -1px 0 rgba(0,0,0,.6);
+  transform-origin:50% 0;
+  will-change:transform;
+}
+.shell::before{
+  content:"";
+  position:absolute;
+  top:-1px;
+  left:10%;
+  right:10%;
+  height:1px;
+  background:linear-gradient(90deg,transparent,rgba(255,255,255,.28) 28%,rgba(223,211,188,.72) 50%,rgba(255,255,255,.28) 72%,transparent);
+  pointer-events:none;
+}
+.shell-top{
+  display:flex;
+  flex-wrap:wrap;
+  align-items:center;
+  justify-content:space-between;
+  gap:12px;
+  padding:0 2px 16px;
+  border-bottom:1px solid var(--line);
+  margin-bottom:16px;
+}
+
+/* Segmented controls with silky sliding titanium indicator pill */
+.seg{
+  position:relative;
+  display:inline-flex;
+  gap:2px;
+  padding:3px;
+  border:1px solid var(--line-2);
+  border-radius:999px;
+  background:var(--bg);
+  max-width:100%;
+  overflow-x:auto;
+}
+.seg-pill{
+  position:absolute;
+  top:3px;
+  bottom:3px;
+  left:0;
+  border-radius:999px;
+  border:1px solid var(--ti-line);
+  background:linear-gradient(180deg,rgba(223,211,188,.15),rgba(223,211,188,.05));
+  pointer-events:none;
+  transform:translate3d(0,0,0);
+  transition:transform .38s var(--ease),width .38s var(--ease);
+  will-change:transform,width;
+}
+.seg button{
+  position:relative;
+  z-index:1;
+  flex:none;
+  border:1px solid transparent;
+  background:none;
+  padding:7px 14px;
+  border-radius:999px;
+  font:500 12px/1 var(--font-mono);
+  color:var(--ink-3);
+  cursor:pointer;
+  transition:color .22s var(--ease);
+}
+.seg button:hover{color:var(--ink)}
+.seg button[aria-selected="true"],
+.seg button[aria-pressed="true"]{color:var(--ti)}
+
+.chip-global{
+  display:inline-flex;
+  align-items:center;
+  gap:7px;
+  font:500 11px/1 var(--font-mono);
+  color:var(--ti);
+  padding:7px 12px;
+  border:1px solid var(--ti-line);
+  background:var(--ti-soft);
+  border-radius:999px;
+}
+.note{
+  font:400 11px/1 var(--font-mono);
+  color:var(--ink-3);
+  letter-spacing:.06em;
+}
+.kbd-scroll{overflow-x:auto;padding:2px 0 6px;-webkit-overflow-scrolling:touch}
+.kbd{min-width:780px;display:flex;flex-direction:column;gap:5px}
+.row{display:flex;gap:5px}
+
+/* Sculpted Dual-Tone PBT Keycaps + Hardware Matrix Column Scan Wave */
+.key{
+  --c:var(--line-2);
+  flex:var(--u,1) 1 0;
+  min-width:0;
+  height:clamp(46px,4.5vw,64px);
+  padding:7px 8px;
+  display:flex;
+  flex-direction:column;
+  justify-content:space-between;
+  align-items:flex-start;
+  text-align:left;
+  cursor:pointer;
+  color:var(--ink-3);
+  font:500 10px/1 var(--font-mono);
+  letter-spacing:.02em;
+  border:1px solid rgba(255,255,255,.075);
+  border-bottom:3px solid #030406;
+  border-radius:8px;
+  background:linear-gradient(180deg,#171a23 0%,#101219 100%);
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.06);
+  transition:transform .12s var(--ease-mech),border-color .16s,background .16s,color .16s;
+}
+.key .m{
+  font:500 9.5px/1 var(--font-mono);
+  color:var(--c);
+  max-width:100%;
+  overflow:hidden;
+  text-overflow:ellipsis;
+  white-space:nowrap;
+}
+.key.on{
+  color:var(--ink-2);
+  border-color:color-mix(in srgb,var(--c) 46%,rgba(255,255,255,.08));
+  background:linear-gradient(180deg,color-mix(in srgb,var(--c) 9%,#171a23) 0%,color-mix(in srgb,var(--c) 3%,#101219) 100%);
+  box-shadow:inset 0 1px 0 color-mix(in srgb,var(--c) 35%,rgba(255,255,255,.08));
+}
+.key:hover,.key.sel{
+  border-color:var(--c);
+  color:var(--ink);
+  transform:translateY(-1.5px);
+}
+.key.sel{
+  background:linear-gradient(180deg,color-mix(in srgb,var(--c) 18%,#1a1e29) 0%,color-mix(in srgb,var(--c) 8%,#11141c) 100%);
+}
+/* Crisp mechanical depression for click, live typing, or subtle heartbeat */
+.key:active,.key.hit{
+  transform:translateY(2.5px);
+  border-bottom-width:1px;
+  background:color-mix(in srgb,var(--c) 26%,#171b26);
+  border-color:var(--c);
+  color:#fff;
+}
+/* Left-to-right hardware matrix LED scan wave on layer switch or power-on */
+.kbd.wave-a .key{animation:matrixWaveA .32s var(--ease-mech) calc(var(--col,0) * 14ms) both}
+.kbd.wave-b .key{animation:matrixWaveB .32s var(--ease-mech) calc(var(--col,0) * 14ms) both}
+@keyframes matrixWaveA{
+  0%{transform:translate3d(0,0,0)}
+  38%{transform:translate3d(0,2px,0);border-color:var(--ti-line)}
+  100%{transform:translate3d(0,0,0)}
+}
+@keyframes matrixWaveB{
+  0%{transform:translate3d(0,0,0)}
+  38%{transform:translate3d(0,2px,0);border-color:var(--ti-line)}
+  100%{transform:translate3d(0,0,0)}
+}
+
+.c-amber{--c:var(--amber)}
+.c-rose{--c:var(--rose)}
+.c-teal{--c:var(--teal)}
+.c-green{--c:var(--green)}
+.c-violet{--c:var(--violet)}
+.c-indigo{--c:var(--accent)}
+
+.readout{
+  display:flex;
+  flex-wrap:wrap;
+  align-items:center;
+  justify-content:space-between;
+  gap:10px 14px;
+  margin-top:14px;
+  padding:13px 16px;
+  border:1px solid var(--line);
+  border-radius:11px;
+  background:rgba(5,6,8,.76);
+  min-height:54px;
+  font-size:14px;
+}
+.ro-main{
+  display:flex;
+  flex-wrap:wrap;
+  align-items:center;
+  gap:10px 14px;
+  animation:roSnap .22s var(--ease) both;
+}
+@keyframes roSnap{
+  from{opacity:.35;transform:translate3d(6px,0,0)}
+  to{opacity:1;transform:none}
+}
+.readout .rk{
+  font:500 11.5px/1 var(--font-mono);
+  padding:6px 10px;
+  border:1px solid var(--line-2);
+  border-bottom-width:2px;
+  border-radius:6px;
+  background:var(--surface-2);
+  color:var(--ink);
+}
+.readout strong{font-weight:600;letter-spacing:-.01em}
+.readout .rt{
+  font:500 10.5px/1 var(--font-mono);
+  letter-spacing:.12em;
+  text-transform:uppercase;
+  color:var(--ti);
+  padding:4px 8px;
+  border-radius:999px;
+  border:1px solid var(--ti-line);
+  background:var(--ti-soft);
+}
+.readout .rd{color:var(--ink-2)}
+.ro-state{
+  display:inline-flex;
+  align-items:center;
+  gap:7px;
+  font:500 10.5px/1 var(--font-mono);
+  letter-spacing:.1em;
+  text-transform:uppercase;
+  color:var(--ink-3);
+}
+.ro-state.on{color:var(--green)}
+.ro-state i{width:6px;height:6px;border-radius:50%;background:currentColor}
+
+/* ---------- Monumental Swiss-Editorial Metrics Strip ---------- */
+.facts-wrap{
+  border-top:1px solid var(--line);
+  background:linear-gradient(180deg,rgba(223,211,188,.018),transparent);
+}
+.facts{display:grid;grid-template-columns:repeat(5,minmax(0,1fr))}
+.fact{
+  padding:clamp(32px,4vw,50px) 24px;
+  border-right:1px solid var(--line);
+  transition:background-color .28s var(--ease);
+}
+.fact:hover{background:rgba(223,211,188,.025)}
+.fact:first-child{padding-left:0}
+.fact:last-child{border-right:0;padding-right:0}
+.fact .n{
+  font:300 clamp(2.8rem,4.8vw,4.3rem)/.95 var(--font-serif);
+  font-style:italic;
+  letter-spacing:-.03em;
+  font-variant-numeric:tabular-nums;
+  color:var(--ink);
+}
+.fact p{
+  margin-top:14px;
+  font-size:13px;
+  color:var(--ink-3);
+  line-height:1.52;
+  max-width:22ch;
+}
+@media (max-width:860px){
+  .facts{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .fact{padding:26px 16px 26px 0;border-right:0;border-bottom:1px solid var(--line)}
+  .fact:last-child{grid-column:1/-1;border-bottom:0}
+}
+
+/* ---------- Split Grids & Interactive Setup Wizard ---------- */
+.split{
+  display:grid;
+  grid-template-columns:minmax(0,1fr) minmax(0,1.06fr);
+  gap:clamp(36px,6vw,96px);
+  align-items:center;
+  margin-top:clamp(42px,5vw,66px);
+}
+.split.top{align-items:start}
+@media (max-width:900px){.split{grid-template-columns:minmax(0,1fr)}}
+
+.steps{list-style:none;margin:0;padding:0}
+.steps li{
+  display:grid;
+  grid-template-columns:46px 1fr;
+  gap:16px;
+  padding:24px 0 24px 12px;
+  margin-left:-12px;
+  border-top:1px solid var(--line);
+  border-left:2px solid transparent;
+  transition:border-left-color .25s var(--ease),background-color .25s var(--ease);
+}
+.steps li:last-child{border-bottom:1px solid var(--line)}
+.steps li.lit{
+  border-left-color:var(--ti);
+  background:linear-gradient(90deg,var(--ti-soft),transparent 70%);
+}
+.steps .sn{font:500 12px/1 var(--font-mono);color:var(--ti);padding-top:4px}
+.steps h3{font-size:1.16rem}
+.steps p{color:var(--ink-2);margin-top:6px;font-size:15px}
+
+.wiz{display:flex;flex-direction:column;gap:11px}
+.dev{
+  position:relative;
+  display:grid;
+  grid-template-columns:1fr auto;
+  gap:6px 14px;
+  align-items:center;
+  width:100%;
+  text-align:left;
+  padding:18px 20px;
+  border:1px solid var(--line-2);
+  border-radius:13px;
+  background:linear-gradient(180deg,var(--surface-2),var(--surface));
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.06);
+  cursor:pointer;
+  transition:transform .24s var(--ease),border-color .24s var(--ease),background .24s var(--ease);
+}
+.dev:hover{transform:translateY(-2px);border-color:var(--line-3)}
+.dev:active{transform:translateY(0)}
+.dev.ping{border-color:var(--ti)}
+.dev .nm{font-weight:500;font-size:15px;letter-spacing:-.015em}
+.dev .sub{
+  grid-column:1;
+  font:400 11.5px/1.4 var(--font-mono);
+  color:var(--ink-3);
+}
+.dev .st{grid-column:2;grid-row:1/3;justify-self:end;display:flex;flex-direction:column;align-items:flex-end;gap:6px}
+.dev-ping-txt{
+  font:500 10px/1 var(--font-mono);
+  letter-spacing:.08em;
+  text-transform:uppercase;
+  color:var(--ti);
+  opacity:0;
+  transform:translate3d(4px,0,0);
+  transition:opacity .22s var(--ease),transform .22s var(--ease);
+}
+.dev.ping .dev-ping-txt{opacity:1;transform:none}
+
+.tag{
+  font:500 10px/1 var(--font-mono);
+  letter-spacing:.05em;
+  padding:3px 6px;
+  border-radius:4px;
+  margin-left:8px;
+  vertical-align:1px;
+  border:1px solid;
+}
+.tag.usb{color:var(--green);border-color:rgba(45,212,131,.35)}
+.tag.bt{color:var(--blue);border-color:rgba(88,166,255,.35)}
+.tag.rf{color:var(--amber);border-color:rgba(240,169,67,.35)}
+.badge{
+  display:inline-flex;
+  align-items:center;
+  gap:6px;
+  font:500 11.5px/1 var(--font-mono);
+  padding:8px 12px;
+  border-radius:999px;
+  border:1px solid var(--line-2);
+  color:var(--ink-3);
+}
+.badge.main{
+  color:var(--green);
+  border-color:rgba(45,212,131,.42);
+  background:var(--green-soft);
+}
+.badge.second{
+  color:#b6bcff;
+  border-color:var(--accent-line);
+  background:var(--accent-soft);
+}
+.dev.live{
+  border-color:var(--accent-line);
+  background:linear-gradient(180deg,color-mix(in srgb,var(--accent) 10%,var(--surface-2)),var(--surface));
+  box-shadow:0 24px 60px -34px rgba(107,116,255,.55),inset 0 1px 0 rgba(182,188,255,.22);
+}
+.countdown{
+  display:flex;
+  align-items:center;
+  gap:18px;
+  padding:17px 20px;
+  border:1px dashed var(--ti-line);
+  border-radius:13px;
+  background:rgba(223,211,188,.025);
+}
+.ring{position:relative;width:64px;height:64px;flex:none}
+.ring svg{width:100%;height:100%;transform:rotate(-90deg)}
+.ring circle{fill:none;stroke-width:3}
+.ring .bg{stroke:var(--line-2)}
+.ring .fg{
+  stroke:var(--ti);
+  stroke-linecap:round;
+  stroke-dasharray:283;
+  stroke-dashoffset:0;
+  animation:ring 5s linear infinite;
+}
+.ring.paused .fg{animation-play-state:paused}
+@keyframes ring{from{stroke-dashoffset:0}to{stroke-dashoffset:283}}
+.ring span{
+  position:absolute;
+  inset:0;
+  display:grid;
+  place-items:center;
+  font:300 24px/1 var(--font-serif);
+  font-style:italic;
+  color:var(--ti);
+  font-variant-numeric:tabular-nums;
+}
+.countdown p{font-size:13.5px;color:var(--ink-2)}
+.countdown p b{display:block;color:var(--ink);font-weight:500;margin-bottom:2px}
+
+/* ---------- Macro Engine Explorer (Gliding Vertical Titanium Detent Rail) ---------- */
+.explorer{
+  display:grid;
+  grid-template-columns:276px minmax(0,1fr);
+  gap:clamp(24px,4vw,52px);
+  margin-top:clamp(42px,5vw,64px);
+}
+.ex-list{
+  position:relative;
+  display:flex;
+  flex-direction:column;
+  border-left:1px solid var(--line);
+  align-self:start;
+}
+.ex-rail-bar{
+  position:absolute;
+  left:-1.5px;
+  top:0;
+  width:2px;
+  height:38px;
+  background:var(--ti);
+  box-shadow:0 0 12px rgba(223,211,188,.55);
+  transform:translate3d(0,0,0);
+  transition:transform .34s var(--ease),height .34s var(--ease);
+  pointer-events:none;
+  will-change:transform,height;
+}
+.ex-item{
+  position:relative;
+  display:flex;
+  align-items:baseline;
+  gap:12px;
+  text-align:left;
+  border:0;
+  background:none;
+  padding:10px 16px;
+  font:500 14px/1.25 var(--font-sans);
+  color:var(--ink-3);
+  cursor:pointer;
+  transition:color .18s,background-color .2s,transform .2s var(--ease);
+}
+.ex-item i{
+  font:400 11px/1 var(--font-mono);
+  font-style:normal;
+  color:var(--ink-3);
+  min-width:18px;
+  transition:color .18s;
+}
+.ex-item:hover{color:var(--ink);transform:translateX(2px)}
+.ex-item[aria-selected="true"]{
+  color:var(--ink);
+  background:linear-gradient(90deg,var(--ti-soft),transparent);
+}
+.ex-item[aria-selected="true"] i{color:var(--ti)}
+
+.ex-panel{
+  min-width:0;
+  padding:clamp(28px,3.8vw,48px);
+  border-radius:16px;
+  min-height:400px;
+}
+.ex-body{animation:panelSlide .28s var(--ease) both}
+@keyframes panelSlide{
+  from{opacity:.25;transform:translate3d(10px,0,0)}
+  to{opacity:1;transform:none}
+}
+.ex-panel .tt{
+  font:500 11px/1 var(--font-mono);
+  letter-spacing:.16em;
+  text-transform:uppercase;
+  color:var(--ti);
+}
+.ex-panel h3{
+  font-size:clamp(1.7rem,2.7vw,2.35rem);
+  margin-top:14px;
+  font-weight:400;
+  letter-spacing:-.035em;
+}
+.ex-panel .sm{color:var(--ink-2);margin-top:14px;max-width:58ch;font-size:15.5px}
+.ex-panel ul{
+  list-style:none;
+  padding:0;
+  margin:26px 0 0;
+  display:flex;
+  flex-direction:column;
+  gap:12px;
+  max-width:60ch;
+}
+.ex-panel li{
+  position:relative;
+  padding-left:22px;
+  font-size:14.5px;
+  color:var(--ink-2);
+}
+.ex-panel li::before{
+  content:"";
+  position:absolute;
+  left:0;
+  top:.62em;
+  width:7px;
+  height:1px;
+  background:var(--ti);
+}
+.grp{margin-top:26px}
+.grp .gl{
+  font:500 10.5px/1 var(--font-mono);
+  letter-spacing:.15em;
+  text-transform:uppercase;
+  color:var(--ink-3);
+  margin-bottom:10px;
+}
+.chips,.presets{display:flex;flex-wrap:wrap;gap:8px}
+.chips span,.presets span{
+  font:400 12px/1 var(--font-mono);
+  padding:8px 12px;
+  border:1px solid var(--line-2);
+  border-radius:999px;
+  color:var(--ink-2);
+  background:rgba(255,255,255,.02);
+  transition:border-color .22s,color .22s;
+}
+.chips span:hover,.presets span:hover{border-color:var(--ti-line);color:var(--ti)}
+.presets{margin-top:24px}
+
+@media (max-width:900px){
+  .explorer{grid-template-columns:minmax(0,1fr)}
+  .ex-rail-bar{display:none}
+  .ex-list{
+    flex-direction:row;
+    overflow-x:auto;
+    border-left:0;
+    border-bottom:1px solid var(--line);
+  }
+  .ex-item{
+    flex:none;
+    white-space:nowrap;
+    border-bottom:2px solid transparent;
+    margin-bottom:-1px;
+  }
+  .ex-item:hover{transform:none}
+  .ex-item[aria-selected="true"]{border-bottom-color:var(--ti);background:none}
+}
+
+/* ---------- Isometric 3D Layers Stage (Original Smooth Hover Fan-Out + Interactive Spotlight) ---------- */
+.stage{
+  position:relative;
+  perspective:1500px;
+  height:clamp(380px,52vw,550px);
+  display:grid;
+  place-items:center;
+  overflow-x:clip;
+  overflow-y:visible;
+}
+.stage::before{
+  content:"";
+  position:absolute;
+  width:380px;
+  height:240px;
+  bottom:42px;
+  background:radial-gradient(closest-side,rgba(107,116,255,.14),rgba(223,211,188,.04) 55%,transparent 100%);
+  pointer-events:none;
+}
+.stack{
+  position:relative;
+  width:min(74%,430px);
+  margin-top:80px;
+  aspect-ratio:16/10;
+  transform-style:preserve-3d;
+  transform:rotateX(58deg) rotateZ(-32deg);
+  transition:transform .7s cubic-bezier(.2,.7,.2,1);
+}
+.stack:hover,.stack.fanned{
+  transform:rotateX(56deg) rotateZ(-30deg);
+}
+.plate{
+  --pc:var(--accent);
+  position:absolute;
+  inset:0;
+  border-radius:14px;
+  border:1px solid color-mix(in srgb,var(--pc) 62%,transparent);
+  background-color:color-mix(in srgb,var(--pc) 9%,rgba(12,14,22,.68));
+  background-image:
+    linear-gradient(90deg,transparent calc(100% - 5px),var(--bg) 0),
+    linear-gradient(transparent calc(100% - 5px),var(--bg) 0);
+  background-size:6.25% 100%,100% 16.66%;
+  box-shadow:0 0 40px -14px var(--pc);
+  transform:translateZ(calc(var(--i) * 40px));
+  transition:transform .7s cubic-bezier(.2,.7,.2,1),opacity .35s var(--ease),border-color .35s var(--ease);
+}
+.stack:hover .plate,.stack.fanned .plate{
+  transform:translateZ(calc(var(--i) * 58px));
+}
+.stack.fanned .plate.dimmed{opacity:.32}
+.stack.fanned .plate.focus{
+  border-color:var(--pc);
+  box-shadow:0 0 54px -10px var(--pc);
+}
+.plate span{
+  position:absolute;
+  left:14px;
+  bottom:10px;
+  font:500 11px/1 var(--font-mono);
+  letter-spacing:.08em;
+  color:var(--pc);
+  background:var(--bg);
+  border:1px solid color-mix(in srgb,var(--pc) 35%,transparent);
+  padding:5px 8px;
+  border-radius:5px;
+}
+
+.pts{display:flex;flex-direction:column;gap:14px;margin-top:34px}
+.pts .pt{
+  padding:12px 16px 12px 20px;
+  border-left:2px solid var(--line-2);
+  border-radius:0 10px 10px 0;
+  cursor:default;
+  transition:border-left-color .25s var(--ease),background-color .25s var(--ease);
+}
+.pts .pt:hover{
+  border-left-color:var(--ti);
+  background:linear-gradient(90deg,var(--ti-soft),transparent);
+}
+.pts h3{font-size:1.08rem}
+.pts p{color:var(--ink-2);font-size:14.5px;margin-top:5px;max-width:48ch}
+
+.three,.quiet{
+  display:grid;
+  grid-template-columns:repeat(3,minmax(0,1fr));
+  gap:0;
+  margin-top:clamp(46px,6vw,80px);
+  border-top:1px solid var(--line);
+}
+.three>div,.quiet>div{padding:30px 30px 0 0}
+.three h3,.quiet h3{font-size:1.08rem}
+.three p,.quiet p{color:var(--ink-2);font-size:14.5px;margin-top:8px;max-width:36ch}
+@media (max-width:820px){
+  .three,.quiet{grid-template-columns:minmax(0,1fr)}
+  .three>div,.quiet>div{padding:24px 0 0}
+}
+
+/* ---------- Profiles ---------- */
+.watch{border-radius:16px;padding:clamp(20px,2.5vw,28px)}
+.watch-top{
+  display:flex;
+  flex-wrap:wrap;
+  gap:10px;
+  align-items:center;
+  justify-content:space-between;
+  margin-bottom:18px;
+}
+.prow{
+  display:grid;
+  grid-template-columns:minmax(0,1fr) 22px minmax(0,1.3fr);
+  align-items:center;
+  gap:12px;
+  width:100%;
+  text-align:left;
+  padding:15px 16px;
+  margin-top:8px;
+  border:1px solid var(--line);
+  border-radius:10px;
+  background:rgba(5,6,8,.6);
+  cursor:pointer;
+  transition:border-color .22s var(--ease),background-color .22s var(--ease),transform .22s var(--ease);
+}
+.prow:hover{border-color:var(--line-3);transform:translateX(2px)}
+.prow[aria-pressed="true"]{
+  border-color:var(--ti-line);
+  background:linear-gradient(90deg,var(--ti-soft),rgba(107,116,255,.06));
+}
+.prow .exe{font:500 12.5px/1.2 var(--font-mono);overflow-wrap:anywhere}
+.prow .arr{color:var(--ink-3);text-align:center;font-family:var(--font-mono)}
+.prow .pf{font-size:13.5px;color:var(--ink-2)}
+.prow[aria-pressed="true"] .pf{color:var(--ink)}
+
+.hud{
+  display:inline-flex;
+  align-items:center;
+  gap:9px;
+  padding:8px 13px;
+  border-radius:999px;
+  border:1px solid var(--line-2);
+  background:var(--bg);
+  font:400 12px/1 var(--font-mono);
+  color:var(--ink-2);
+}
+.hud b{color:var(--ink);font-weight:500}
+
+/* ---------- Overlays ---------- */
+.win{
+  position:relative;
+  border-radius:16px;
+  overflow:hidden;
+  min-height:clamp(360px,42vw,440px);
+}
+.win-top{
+  display:flex;
+  align-items:center;
+  justify-content:space-between;
+  padding:12px 16px;
+  border-bottom:1px solid var(--line);
+  background:rgba(5,6,8,.7);
+  font:400 11px/1 var(--font-mono);
+  color:var(--ink-3);
+}
+.win-dots{display:flex;gap:6px}
+.win-dots i{width:8px;height:8px;border-radius:50%;background:var(--surface-3);border:1px solid var(--line-2)}
+.win-body{padding:26px;display:flex;flex-direction:column;gap:12px}
+.win-body i{display:block;height:9px;border-radius:4px;background:rgba(255,255,255,.05)}
+.win .hud{position:absolute;top:54px;right:16px}
+.ovl{
+  position:absolute;
+  right:16px;
+  bottom:16px;
+  width:var(--w,304px);
+  max-width:calc(100% - 32px);
+  padding:12px;
+  border:1px solid var(--ti-line);
+  border-radius:12px;
+  background:rgba(8,10,14,.95);
+  box-shadow:0 28px 60px -22px rgba(0,0,0,.96);
+  transition:width .38s var(--ease);
+}
+.mini{display:flex;flex-direction:column;gap:3px}
+.mrow{display:flex;gap:3px}
+.mk{
+  flex:var(--u,1) 1 0;
+  min-width:0;
+  height:var(--kh,15px);
+  border:1px solid var(--line);
+  border-radius:3px;
+  transition:height .38s var(--ease);
+}
+.mk.on{
+  border-color:color-mix(in srgb,var(--c) 65%,transparent);
+  background:color-mix(in srgb,var(--c) 14%,transparent);
+}
+.ovl .cap{
+  margin-top:9px;
+  font:400 10px/1 var(--font-mono);
+  color:var(--ti-dim);
+  letter-spacing:.08em;
+}
+.scale-wrap{display:flex;flex-wrap:wrap;align-items:center;gap:14px;margin-top:28px}
+.scale-wrap .gl{
+  font:500 10.5px/1 var(--font-mono);
+  letter-spacing:.15em;
+  text-transform:uppercase;
+  color:var(--ink-3);
+}
+
+/* ---------- Safety (Interactive Mechanical Panic Chord Test) ---------- */
+.panic-bar{
+  display:flex;
+  flex-wrap:wrap;
+  align-items:center;
+  gap:20px 28px;
+  margin-top:40px;
+}
+.combo{
+  display:inline-flex;
+  flex-wrap:wrap;
+  align-items:center;
+  gap:11px;
+  border:0;
+  padding:0;
+  background:none;
+  cursor:pointer;
+}
+.combo .cap{
+  font:500 clamp(1rem,1.8vw,1.3rem)/1 var(--font-mono);
+  padding:clamp(15px,1.9vw,22px) clamp(20px,2.4vw,30px);
+  border:1px solid var(--line-2);
+  border-bottom:4px solid #020304;
+  border-radius:12px;
+  background:linear-gradient(180deg,#1a1e2a,#101219);
+  color:var(--ink);
+  box-shadow:0 18px 36px -22px #000,inset 0 1px 0 rgba(255,255,255,.11);
+  transition:transform .14s var(--ease-mech),border-bottom-width .14s var(--ease-mech),border-color .18s;
+}
+.combo:hover .cap{border-color:var(--line-3)}
+.combo .cap.hot{
+  border-color:rgba(240,90,116,.58);
+  background:linear-gradient(180deg,rgba(240,90,116,.2),rgba(240,90,116,.07));
+  color:#ff7b92;
+  box-shadow:0 0 42px -12px rgba(240,90,116,.55),inset 0 1px 0 rgba(255,160,178,.28);
+}
+.combo .cap.down{
+  transform:translate3d(0,3.5px,0);
+  border-bottom-width:1px;
+}
+.combo .pl{color:var(--ink-3);font:400 1rem/1 var(--font-mono)}
+
+.panic-status{
+  display:inline-flex;
+  align-items:center;
+  gap:10px;
+  padding:10px 15px;
+  border-radius:999px;
+  border:1px solid var(--line-2);
+  background:var(--surface);
+  font:500 11.5px/1 var(--font-mono);
+  letter-spacing:.08em;
+  text-transform:uppercase;
+  color:var(--ink-2);
+  transition:border-color .25s,color .25s,background-color .25s;
+}
+.panic-status .led{transition:background-color .25s,box-shadow .25s}
+.panic-status.disarmed{
+  border-color:rgba(240,90,116,.55);
+  background:rgba(240,90,116,.1);
+  color:#ff94a6;
+}
+.panic-status.disarmed .led{
+  background:var(--rose);
+  box-shadow:0 0 12px var(--rose);
+}
+
+.guards{
+  display:grid;
+  grid-template-columns:repeat(3,minmax(0,1fr));
+  gap:1px;
+  margin-top:clamp(46px,6vw,72px);
+  background:var(--line-2);
+  border:1px solid var(--line-2);
+  border-radius:16px;
+  overflow:hidden;
+}
+@media (max-width:900px){.guards{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media (max-width:600px){.guards{grid-template-columns:minmax(0,1fr)}}
+.guard{
+  padding:30px;
+  background:linear-gradient(180deg,#0b0d12,#07090d);
+  transition:background .28s var(--ease);
+}
+.guard:hover{background:linear-gradient(180deg,#10131c,#0a0c12)}
+.guard .gn{font:400 11px/1 var(--font-mono);color:var(--ti-dim);margin-bottom:13px}
+.guard h3{font-size:1.05rem}
+.guard p{color:var(--ink-2);font-size:14px;margin-top:8px;line-height:1.6}
+
+/* ---------- Foundation & Synchronized 5-Stage Signal Pipeline ---------- */
+.rail{list-style:none;margin:0;padding:0;position:relative}
+.rail::before{
+  content:"";
+  position:absolute;
+  left:4px;
+  top:10px;
+  bottom:10px;
+  width:1px;
+  background:linear-gradient(180deg,var(--ti-line),var(--line-2) 60%,var(--accent-line));
+}
+.rail-pulse{
+  position:absolute;
+  left:3px;
+  top:10px;
+  width:3px;
+  height:42px;
+  border-radius:3px;
+  background:linear-gradient(180deg,transparent,var(--ti) 65%,#fff 100%);
+  pointer-events:none;
+  animation:signalFlow 3.4s linear infinite;
+  will-change:transform,opacity;
+}
+.rail.paused .rail-pulse,
+.rail.paused li::before{animation-play-state:paused}
+@keyframes signalFlow{
+  0%{transform:translate3d(0,0,0);opacity:0}
+  8%{opacity:1}
+  88%{opacity:1}
+  100%{transform:translate3d(0,338px,0);opacity:0}
+}
+.rail li{position:relative;padding:0 0 28px 32px}
+.rail li:last-child{padding-bottom:0}
+.rail li::before{
+  content:"";
+  position:absolute;
+  left:0;
+  top:6px;
+  width:9px;
+  height:9px;
+  border-radius:50%;
+  background:var(--bg);
+  border:1.5px solid var(--ti-dim);
+  animation:nodePing 3.4s linear infinite;
+  animation-delay:calc(var(--s,0) * .64s);
+}
+@keyframes nodePing{
+  0%,100%{border-color:var(--ti-dim);background:var(--bg);transform:scale(1)}
+  8%{border-color:#fff;background:var(--ti);transform:scale(1.3)}
+  22%{border-color:var(--ti-dim);background:var(--bg);transform:scale(1)}
+}
+.rail h3{font-size:1.06rem}
+.rail p{color:var(--ink-2);font-size:14.5px;margin-top:4px;max-width:50ch}
+
+dl.spec{
+  margin:0;
+  display:grid;
+  grid-template-columns:138px minmax(0,1fr);
+  border-top:1px solid var(--line);
+}
+dl.spec dt,dl.spec dd{
+  margin:0;
+  padding:18px 0;
+  border-bottom:1px solid var(--line);
+}
+dl.spec dt{
+  font:500 11px/1.6 var(--font-mono);
+  letter-spacing:.14em;
+  text-transform:uppercase;
+  color:var(--ti-dim);
+}
+dl.spec dd{color:var(--ink-2);font-size:14.5px}
+@media (max-width:560px){
+  dl.spec{grid-template-columns:minmax(0,1fr)}
+  dl.spec dt{padding-bottom:2px;border-bottom:0}
+}
+
+/* ---------- Contact Monolith ---------- */
+.dl-card{
+  border-radius:22px;
+  padding:clamp(32px,4.8vw,62px);
+  background:
+    radial-gradient(65% 85% at 88% 0%,rgba(107,116,255,.11),transparent 65%),
+    radial-gradient(50% 60% at 8% 100%,rgba(223,211,188,.075),transparent 65%),
+    linear-gradient(180deg,#12151f 0%,#090b10 100%);
+  display:grid;
+  grid-template-columns:minmax(0,1.15fr) minmax(0,.85fr);
+  gap:clamp(30px,5vw,76px);
+  align-items:center;
+}
+@media (max-width:900px){.dl-card{grid-template-columns:minmax(0,1fr)}}
+.dl-card h2{max-width:14ch}
+.dl-card dl.spec dt{padding-top:15px}
+
+footer{
+  border-top:1px solid var(--line);
+  padding-block:38px;
+}
+.foot{
+  display:flex;
+  flex-wrap:wrap;
+  gap:16px 36px;
+  align-items:center;
+  justify-content:space-between;
+  color:var(--ink-3);
+  font:400 12px/1.4 var(--font-mono);
+}
+.foot nav{display:flex;flex-wrap:wrap;gap:8px 24px}
+.foot a{text-decoration:none;transition:color .2s}
+.foot a:hover{color:var(--ti)}
+
+@media (prefers-reduced-motion:reduce){
+  .ring .fg,.rail-pulse,.rail li::before,.ex-body,.ro-main,.kbd.wave-a .key,.kbd.wave-b .key{animation:none!important}
+  .stack,.plate,.seg-pill,.ex-rail-bar,.vernier-needle{transition:none!important}
+}
+</style>
+</head>
+<body>
+
+<header class="site" id="siteHeader">
+  <div class="wrap bar">
+    <a class="brand" href="#top" aria-label="Second Keyboard Macro Studio">
+      <span class="mark" aria-hidden="true">
+        <svg width="16" height="16" viewBox="0 0 18 18" fill="none">
+          <rect x="1.2" y="3.2" width="15.6" height="11.6" rx="2.5" stroke="#dfd3bc" stroke-width="1.35"/>
+          <path d="M4.5 7.2h1.2M7.8 7.2h1.2M11.1 7.2h1.2M4.5 10.6h9" stroke="#6b74ff" stroke-width="1.4" stroke-linecap="round"/>
+        </svg>
+      </span>
+      <b>Second Keyboard <span>Macro Studio</span></b>
+    </a>
+    <nav class="links" aria-label="Sections">
+      <a href="#setup">Setup</a>
+      <a href="#engine">Macros</a>
+      <a href="#layers">Layers</a>
+      <a href="#profiles">Profiles</a>
+      <a href="#safety">Safety</a>
+      <a href="#foundation">Architecture</a>
+    </nav>
+    <div class="nav-right">
+      <span class="chapter-tag" id="chapterTag" aria-hidden="true">01 · OVERVIEW</span>
+      <a class="btn primary sm" href="https://mail.google.com/mail/?view=cm&fs=1&to=carlarvie0%40gmail.com&su=Second%20Keyboard%20Macro%20Studio" target="_blank" rel="noopener">Contact</a>
+    </div>
+  </div>
+  <div class="progress-track" aria-hidden="true"><div id="prog"></div></div>
+</header>
+
+<!-- Precision Mechanical Depth Ruler -->
+<aside class="vernier" aria-label="Chapter index">
+  <div class="vernier-track" id="vernierTrack">
+    <span class="vernier-needle" id="vernierNeedle" aria-hidden="true"></span>
+    <button type="button" class="v-tick active" data-target="hero">01</button>
+    <button type="button" class="v-tick" data-target="setup">02</button>
+    <button type="button" class="v-tick" data-target="engine">03</button>
+    <button type="button" class="v-tick" data-target="layers">04</button>
+    <button type="button" class="v-tick" data-target="profiles">05</button>
+    <button type="button" class="v-tick" data-target="overlays">06</button>
+    <button type="button" class="v-tick" data-target="safety">07</button>
+    <button type="button" class="v-tick" data-target="foundation">08</button>
+    <button type="button" class="v-tick" data-target="contact">09</button>
+  </div>
+</aside>
+
+<main id="top">
+
+<!-- 01 · HERO -->
+<section class="hero" id="hero" data-chapter="01 · OVERVIEW" aria-labelledby="h-hero">
+  <div class="wrap">
+    <div class="hero-content" id="heroContent">
+      <div class="hero-grid">
+        <div>
+          <p class="kicker"><b>01</b> Windows 10/11 · Pure User-Mode · v0.1.0</p>
+          <h1 id="h-hero">Your second keyboard, rebuilt as a <em>macro studio.</em></h1>
+          <p class="lede">Turn any spare USB, 2.4GHz, or Bluetooth keyboard into a dedicated command surface. Pure user-mode isolation with zero kernel drivers, sub-millisecond routing, and a hardwired fail-safe so your primary keyboard is never touched.</p>
+          <div class="cta">
+            <a class="btn primary" href="https://mail.google.com/mail/?view=cm&fs=1&to=carlarvie0%40gmail.com&su=Second%20Keyboard%20Macro%20Studio" target="_blank" rel="noopener">
+              <svg width="15" height="15" viewBox="0 0 16 16" fill="none" aria-hidden="true"><rect x="1.8" y="3.2" width="12.4" height="9.6" rx="1.8" stroke="currentColor" stroke-width="1.5"/><path d="M2.4 4.4L8 8.8l5.6-4.4" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg>
+              Request early access
+            </a>
+            <a class="btn" href="#setup">Explore architecture</a>
+          </div>
+        </div>
+
+        <dl class="hero-meta" aria-label="Build specifications">
+          <div class="meta-row">
+            <dt>Engine Status</dt>
+            <dd class="live"><span class="led"></span>Blocking 2nd HID</dd>
+          </div>
+          <div class="meta-row">
+            <dt>Panic Circuit-Breaker</dt>
+            <dd>Ctrl + Alt + Shift + Esc</dd>
+          </div>
+          <div class="meta-row">
+            <dt>Driver Footprint</dt>
+            <dd>0 Kernel Drivers (Ring-3)</dd>
+          </div>
+          <div class="meta-row">
+            <dt>Runtime Core</dt>
+            <dd>Rust 2024 · Tauri v2</dd>
+          </div>
+        </dl>
+      </div>
+
+      <div class="telemetry-strip">
+        <span class="item"><b>HID ISOLATION</b> USB · 2.4GHz · Bluetooth</span>
+        <span class="item"><b>HOOK BUDGET</b> &le; 150 &mu;s DLL / 2 ms LL</span>
+        <span class="item"><b>LOCAL ONLY</b> Zero cloud · Zero telemetry</span>
+      </div>
+    </div>
+
+    <div class="deck-perspective">
+      <div class="shell" id="deck" aria-label="Interactive keyboard canvas">
+        <div class="shell-top">
+          <div class="seg" id="layerTabs" role="tablist" aria-label="Layer"><span class="seg-pill" aria-hidden="true"></span></div>
+          <span class="chip-global" id="globalChip" hidden>
+            <svg width="13" height="13" viewBox="0 0 16 16" fill="none" aria-hidden="true"><circle cx="8" cy="8" r="6.2" stroke="currentColor" stroke-width="1.3"/><path d="M1.8 8h12.4M8 1.8c2 2 2.8 4 2.8 6.2S10 12.2 8 14.2C6 12.2 5.2 10.2 5.2 8S6 3.8 8 1.8z" stroke="currentColor" stroke-width="1.1"/></svg>
+            Shared across all profiles
+          </span>
+          <span class="note">75% ANSI · PRESS PHYSICAL KEYS OR CLICK</span>
+        </div>
+        <div class="kbd-scroll"><div class="kbd" id="kbd"></div></div>
+        <div class="readout" id="readout" aria-live="polite"></div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- MONUMENTAL METRICS STRIP -->
+<div class="facts-wrap">
+  <div class="wrap">
+    <div class="facts">
+      <div class="fact"><div class="n">13</div><p>macro action types, from key chords to OBS WebSocket control</p></div>
+      <div class="fact"><div class="n">10</div><p>keyboard layouts: five form factors, each in ANSI and ISO</p></div>
+      <div class="fact"><div class="n">4</div><p>layers per profile, base plus three stackable layers</p></div>
+      <div class="fact"><div class="n">32</div><p>steps in a single conditional macro sequence</p></div>
+      <div class="fact"><div class="n">0</div><p>kernel drivers to install, sign, or reboot for</p></div>
+    </div>
+  </div>
+</div>
+
+<!-- 02 · SETUP -->
+<section class="band alt" id="setup" data-chapter="02 · SETUP" aria-labelledby="h-setup">
+  <span class="bg-num" aria-hidden="true">02</span>
+  <div class="wrap">
+    <p class="kicker"><b>02</b> Device Identification</p>
+    <h2 id="h-setup">Two key presses to <em>lock</em> your hardware.</h2>
+    <p class="lede">Studio identifies keyboards by listening to Raw Input directly — no Device Manager hunting, no VID/PID guesswork, and no kernel filter driver.</p>
+
+    <div class="split">
+      <div>
+        <ol class="steps" id="setupSteps">
+          <li data-step="0"><span class="sn">01</span><div><h3>Press a key on your main keyboard</h3><p>Studio marks it as your protected main keyboard. Its keystrokes always pass straight through untouched.</p></div></li>
+          <li data-step="1"><span class="sn">02</span><div><h3>Press a key on the second keyboard</h3><p>If you accidentally press the main board again, Studio catches the collision and blocks assignment.</p></div></li>
+          <li data-step="2"><span class="sn">03</span><div><h3>Confirm within five seconds</h3><p>The lock stays tentative until you confirm. Do nothing and interception reverts cleanly on its own.</p></div></li>
+        </ol>
+        <p class="fine">Fewer than two keyboards connected? Studio refuses to arm interception. Wireless and gaming keyboards that expose multiple HID interfaces are grouped automatically into one card. Click any card on the right to simulate HID input.</p>
+      </div>
+
+      <div class="wiz" id="devList" aria-label="Interactive device list">
+        <button type="button" class="dev" data-step="0" data-msg="Shielded · passes through untouched">
+          <div class="nm">HID Keyboard<span class="tag usb">USB</span></div>
+          <div class="sub">0000:0000 · 1 HID interface grouped</div>
+          <div class="st">
+            <span class="badge main">
+              <svg width="13" height="13" viewBox="0 0 16 16" fill="none" aria-hidden="true"><path d="M8 1.5l5.5 2v4c0 3.3-2.3 5.7-5.5 7-3.2-1.3-5.5-3.7-5.5-7v-4l5.5-2z" stroke="currentColor" stroke-width="1.4" stroke-linejoin="round"/></svg>
+              Protected Main
+            </span>
+            <span class="dev-ping-txt">Shielded · never intercepted</span>
+          </div>
+        </button>
+
+        <button type="button" class="dev live" data-step="1" data-msg="Intercepted · routed to macro engine">
+          <div class="nm">Broadcom Wireless<span class="tag bt">Bluetooth</span></div>
+          <div class="sub">05AC:0220 · 1 HID interface grouped</div>
+          <div class="st">
+            <span class="badge second">
+              <svg width="13" height="13" viewBox="0 0 16 16" fill="none" aria-hidden="true"><rect x="3" y="7" width="10" height="7" rx="1.8" stroke="currentColor" stroke-width="1.4"/><path d="M5.5 7V5a2.5 2.5 0 015 0v2" stroke="currentColor" stroke-width="1.4"/></svg>
+              Locked 2nd Keyboard
+            </span>
+            <span class="dev-ping-txt">Intercepted · macro routed</span>
+          </div>
+        </button>
+
+        <button type="button" class="dev" data-step="2" data-msg="Raw Input detected · ready to bind">
+          <div class="nm">SEMICO USB Gaming<span class="tag usb">USB</span></div>
+          <div class="sub">1A2C:9407 · 4 HID interfaces grouped</div>
+          <div class="st">
+            <span class="badge">Unassigned</span>
+            <span class="dev-ping-txt">HID keypress detected</span>
+          </div>
+        </button>
+
+        <button type="button" class="dev" data-step="2" data-msg="Raw Input detected · ready to bind">
+          <div class="nm">YJX-CHIP ML MX301<span class="tag rf">2.4GHz</span></div>
+          <div class="sub">A8A5:2255 · 1 HID interface grouped</div>
+          <div class="st">
+            <span class="badge">Unassigned</span>
+            <span class="dev-ping-txt">2.4GHz HID detected</span>
+          </div>
+        </button>
+
+        <div class="countdown">
+          <div class="ring paused" id="countRing" aria-hidden="true">
+            <svg viewBox="0 0 100 100"><circle class="bg" cx="50" cy="50" r="45"/><circle class="fg" cx="50" cy="50" r="45"/></svg>
+            <span id="count">5</span>
+          </div>
+          <p><b>Five-second fail-safe confirmation</b>The secondary lock automatically reverts to unassigned unless explicitly confirmed before the ring completes.</p>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- 03 · MACRO ENGINE -->
+<section class="band" id="engine" data-chapter="03 · ENGINE" aria-labelledby="h-engine">
+  <span class="bg-num" aria-hidden="true">03</span>
+  <div class="wrap">
+    <p class="kicker"><b>03</b> Macro Engine</p>
+    <h2 id="h-engine">Thirteen action types behind <em>one key.</em></h2>
+    <p class="lede">Every macro executes asynchronously off the real-time hook thread, so typing on your primary keyboard never stalls waiting on a script, launcher, or network call.</p>
+    <div class="explorer">
+      <div class="ex-list" id="exList" role="tablist" aria-label="Action types" aria-orientation="vertical">
+        <span class="ex-rail-bar" id="exRailBar" aria-hidden="true"></span>
+      </div>
+      <div class="ex-panel lux-card" id="exPanel" role="tabpanel" aria-live="polite"></div>
+    </div>
+  </div>
+</section>
+
+<!-- 04 · LAYERS & LAYOUTS (Original Smooth Hover Fan-Out + Spotlight) -->
+<section class="band alt" id="layers" data-chapter="04 · LAYERS" aria-labelledby="h-layers">
+  <span class="bg-num" aria-hidden="true">04</span>
+  <div class="wrap">
+    <div class="split top">
+      <div>
+        <p class="kicker"><b>04</b> Layers &amp; Layouts</p>
+        <h2 id="h-layers">Four layers on <em>every</em> profile.</h2>
+        <p class="lede">Layer 0 is your base. Layers 1 through 3 stack directly above it. Reach them with a momentary hold or a toggle, and match the canvas to your exact physical board.</p>
+        <div class="pts" id="layerPoints">
+          <div class="pt" data-layer="1"><h3>Momentary hold</h3><p>Active only while the layer key is held down, taking immediate precedence over layers beneath it.</p></div>
+          <div class="pt" data-layer="2"><h3>Latching toggle</h3><p>Press once to stay locked on a layer, press again to drop back to base.</p></div>
+          <div class="pt" data-layer="3"><h3>Global sync</h3><p>Pin any of layers 1–3 as global so your universal tools stay synchronized across every profile.</p></div>
+        </div>
+        <div class="presets" aria-label="Layout presets">
+          <span>100% Full</span><span>80% TKL</span><span>75%</span><span>60%</span><span>Numpad</span><span>ANSI</span><span>ISO</span>
+        </div>
+      </div>
+
+      <div class="stage" aria-hidden="true">
+        <div class="stack" id="layerStack">
+          <div class="plate" data-plate="0" style="--i:0;--pc:var(--accent)"><span>LAYER 0 · BASE</span></div>
+          <div class="plate" data-plate="1" style="--i:1;--pc:var(--teal)"><span>LAYER 1 · DEV</span></div>
+          <div class="plate" data-plate="2" style="--i:2;--pc:var(--amber)"><span>LAYER 2 · STREAM</span></div>
+          <div class="plate" data-plate="3" style="--i:3;--pc:var(--violet)"><span>LAYER 3 · GLOBAL</span></div>
+        </div>
+      </div>
+    </div>
+
+    <div class="three">
+      <div><h3>Batch editing</h3><p>Multi-select keys to paste copied macros, replicate across layers or profiles, or clear in one shot with undo.</p></div>
+      <div><h3>Color, label &amp; icon per key</h3><p>Assign a custom accent outline, clear label, and vector icon from the built-in library so every key reads at a glance.</p></div>
+      <div><h3>Content-addressed icons</h3><p>Import PNG, SVG, WebP, ICO, or JPG files up to 5 MB. Duplicates are deduplicated by hash automatically.</p></div>
+    </div>
+  </div>
+</section>
+
+<!-- 05 · PROFILES -->
+<section class="band" id="profiles" data-chapter="05 · PROFILES" aria-labelledby="h-profiles">
+  <span class="bg-num" aria-hidden="true">05</span>
+  <div class="wrap">
+    <div class="split">
+      <div class="watch lux-card">
+        <div class="watch-top">
+          <span class="note">FOREGROUND PROCESS &rarr; ACTIVE PROFILE</span>
+          <span class="hud"><span class="led"></span>Profile &middot; <b id="hudProfile">Developer &amp; Terminal</b></span>
+        </div>
+        <div id="prows">
+          <button class="prow" type="button" aria-pressed="true" data-p="Developer &amp; Terminal"><span class="exe">Code.exe</span><span class="arr">&rarr;</span><span class="pf">Developer &amp; Terminal</span></button>
+          <button class="prow" type="button" aria-pressed="false" data-p="Media Control"><span class="exe">Spotify.exe</span><span class="arr">&rarr;</span><span class="pf">Media Control</span></button>
+          <button class="prow" type="button" aria-pressed="false" data-p="Window Management &amp; Snaps"><span class="exe">Explorer.exe</span><span class="arr">&rarr;</span><span class="pf">Window Management &amp; Snaps</span></button>
+          <button class="prow" type="button" aria-pressed="false" data-p="Default"><span class="exe">Any other app</span><span class="arr">&rarr;</span><span class="pf">Default</span></button>
+        </div>
+      </div>
+
+      <div>
+        <p class="kicker"><b>05</b> App-Aware Profiles</p>
+        <h2 id="h-profiles">A profile for <em>every</em> window.</h2>
+        <p class="lede">Bind an executable to a profile and Studio switches the instant Windows raises a foreground focus event — zero background polling.</p>
+        <div class="presets" aria-label="Starter profiles">
+          <span>Default</span><span>Window Management &amp; Snaps</span><span>Developer &amp; Terminal</span><span>Media Control</span>
+        </div>
+        <p class="fine">Start blank or clone a starter profile. Export and import human-readable JSON files anytime. The default and last remaining profile are protected against accidental deletion.</p>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- 06 · OVERLAYS -->
+<section class="band alt" id="overlays" data-chapter="06 · OVERLAYS" aria-labelledby="h-ovl">
+  <span class="bg-num" aria-hidden="true">06</span>
+  <div class="wrap">
+    <div class="split">
+      <div>
+        <p class="kicker"><b>06</b> Non-Intrusive HUD</p>
+        <h2 id="h-ovl">See your keymap without <em>losing focus.</em></h2>
+        <p class="lede">Two click-through native windows float above any application without stealing keyboard focus. The corner HUD confirms profile or layer shifts; the cheat sheet reveals every binding while you hold a peek key.</p>
+        <div class="scale-wrap">
+          <span class="gl">Cheat sheet scale</span>
+          <div class="seg" id="scales" role="group" aria-label="Cheat sheet size">
+            <span class="seg-pill" aria-hidden="true"></span>
+            <button type="button" aria-pressed="false" data-w="176" data-h="8">mini</button>
+            <button type="button" aria-pressed="false" data-w="234" data-h="11">compact</button>
+            <button type="button" aria-pressed="true" data-w="304" data-h="15">medium</button>
+            <button type="button" aria-pressed="false" data-w="374" data-h="19">large</button>
+            <button type="button" aria-pressed="false" data-w="440" data-h="22">xlarge</button>
+          </div>
+        </div>
+      </div>
+
+      <div class="win lux-card" aria-label="Overlay preview">
+        <div class="win-top">
+          <span class="win-dots" aria-hidden="true"><i></i><i></i><i></i></span>
+          <span>ACTIVE APPLICATION WINDOW</span>
+        </div>
+        <div class="win-body" aria-hidden="true">
+          <i style="width:62%"></i><i style="width:88%"></i><i style="width:74%"></i>
+          <i style="width:46%"></i><i style="width:81%"></i><i style="width:58%"></i>
+        </div>
+        <span class="hud"><span class="led"></span>Layer &middot; <b>1</b></span>
+        <div class="ovl" id="ovl">
+          <div class="mini" id="mini"></div>
+          <div class="cap">LIVE CHEAT SHEET &middot; CLICK-THROUGH</div>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- 07 · SAFETY -->
+<section class="band" id="safety" data-chapter="07 · SAFETY" aria-labelledby="h-safety">
+  <span class="bg-num" aria-hidden="true">07</span>
+  <div class="wrap">
+    <p class="kicker"><b>07</b> Safety Architecture</p>
+    <h2 id="h-safety">Engineered so you can <em>never</em> lock yourself out.</h2>
+    <p class="lede">A hardwired panic chord is evaluated at the very top of the keyboard hook — before any suppression decision. One press disarms interception, flushes held states, and releases all modifiers atomically.</p>
+
+    <div class="panic-bar">
+      <button type="button" class="combo" id="panicCombo" aria-label="Test panic chord Control plus Alt plus Shift plus Escape">
+        <span class="cap">Ctrl</span><span class="pl">+</span>
+        <span class="cap">Alt</span><span class="pl">+</span>
+        <span class="cap">Shift</span><span class="pl">+</span>
+        <span class="cap hot">Esc</span>
+      </button>
+      <span class="panic-status" id="panicStatus" aria-live="polite">
+        <span class="led"></span>
+        <span id="panicText">Interception armed · click chord to test</span>
+      </span>
+    </div>
+
+    <div class="guards">
+      <div class="guard"><div class="gn">01</div><h3>Two-keyboard gate</h3><p>Interception stays disabled unless at least two physical keyboards are detected.</p></div>
+      <div class="guard"><div class="gn">02</div><h3>Protected main</h3><p>The primary keyboard you identify first is permanently excluded from suppression.</p></div>
+      <div class="guard"><div class="gn">03</div><h3>Five-second revert</h3><p>Every new keyboard lock rolls back automatically unless explicitly confirmed.</p></div>
+      <div class="guard"><div class="gn">04</div><h3>Zero feedback loops</h3><p>Synthesized keystrokes carry a private signature ignored by both hooks, preventing recursive triggers.</p></div>
+      <div class="guard"><div class="gn">05</div><h3>Elevation aware</h3><p>Detects elevated administrator windows blocked by UIPI and offers a clean UAC relaunch.</p></div>
+      <div class="guard"><div class="gn">06</div><h3>Strictly bounded hooks</h3><p>Waits are capped at 150 &mu;s in the hook DLL and 2 ms in WH_KEYBOARD_LL so Windows never drops the hook.</p></div>
+      <div class="guard"><div class="gn">07</div><h3>Atomic crash-safe saves</h3><p>Profiles and settings write to a temp file and swap atomically so power loss never corrupts config.</p></div>
+      <div class="guard"><div class="gn">08</div><h3>In-memory clipboard</h3><p>Clipboard snapshots stay in RAM only and are restored immediately after snippet paste.</p></div>
+      <div class="guard"><div class="gn">09</div><h3>Bounded execution</h3><p>Sequences cap at 32 steps, repeats at 20, volume 0–100%, and hidden scripts time out after 30 s.</p></div>
+    </div>
+  </div>
+</section>
+
+<!-- 08 · ARCHITECTURE -->
+<section class="band alt" id="foundation" data-chapter="08 · ARCHITECTURE" aria-labelledby="h-found">
+  <span class="bg-num" aria-hidden="true">08</span>
+  <div class="wrap">
+    <p class="kicker"><b>08</b> Under the Hood</p>
+    <h2 id="h-found">Native where <em>latency</em> matters.</h2>
+    <p class="lede">A zero-allocation Rust and C-ABI input pipeline paired with a lean React interface in WebView2. Everything runs locally on your machine.</p>
+
+    <div class="split top">
+      <ul class="rail paused" id="signalRail" aria-label="Keystroke signal pipeline">
+        <span class="rail-pulse" aria-hidden="true"></span>
+        <li style="--s:0"><h3>Raw Input (WM_INPUT)</h3><p>Resolves the exact physical HID handle behind every keystroke across USB, 2.4GHz, and Bluetooth.</p></li>
+        <li style="--s:1"><h3>Low-Level Hook (WH_KEYBOARD_LL)</h3><p>Correlates incoming scan codes against the device handle. The panic circuit-breaker runs first.</p></li>
+        <li style="--s:2"><h3>64-Byte Lock-Free Shared Memory</h3><p>Cache-line-aligned shared memory passes suppression decisions without lock contention.</p></li>
+        <li style="--s:3"><h3>C-ABI Hook DLL</h3><p>Zero-allocation WH_KEYBOARD helper swallows secondary keystrokes before foreground apps see them.</p></li>
+        <li style="--s:4"><h3>Async Tokio Runtime</h3><p>Bounded lock-free channel dispatches macro actions off the input thread so typing never waits.</p></li>
+      </ul>
+
+      <dl class="spec">
+        <dt>Core</dt><dd>Rust 2024 edition with <code>clippy::unwrap_used</code> denied across the input path.</dd>
+        <dt>Shell</dt><dd>Tauri v2 managing three native windows: Studio editor, corner HUD, and cheat sheet.</dd>
+        <dt>Interface</dt><dd>React 19, TypeScript, Tailwind CSS v4, and Zustand running on Edge WebView2.</dd>
+        <dt>Integrations</dt><dd>Win32, COM, WinRT Core Audio, OBS WebSocket v5, and Discord local pipe.</dd>
+        <dt>Storage</dt><dd>Plain JSON files in <code>%APPDATA%\SecondKeyboardStudio</code>. No database or cloud sync.</dd>
+        <dt>Verification</dt><dd>21 frontend test suites plus Rust unit and async tests across engine, devices, and storage.</dd>
+      </dl>
+    </div>
+
+    <div class="quiet">
+      <div><h3>Tray-first lifecycle</h3><p>Closing the window drops cleanly to the system tray for quick studio access, interception toggle, or instant disarm.</p></div>
+      <div><h3>Starts with Windows</h3><p>Optional login auto-start launches minimized, protected by a single-instance lock against duplicate hooks.</p></div>
+      <div><h3>Low-spec memory mode</h3><p>On 8 GB RAM or dual-core systems, Studio caps WebView2 renderers, frees hidden views on close, and trims working set.</p></div>
+    </div>
+  </div>
+</section>
+
+<!-- 09 · CONTACT -->
+<section class="band" id="contact" data-chapter="09 · CONTACT" aria-labelledby="h-dl">
+  <span class="bg-num" aria-hidden="true">09</span>
+  <div class="wrap">
+    <div class="dl-card lux-card">
+      <div>
+        <p class="kicker"><b>09</b> Early Access</p>
+        <h2 id="h-dl">Put your second keyboard to <em>work.</em></h2>
+        <p class="lede">Questions, hardware feedback, or early access? Send a note directly via Gmail.</p>
+        <div class="cta">
+          <a class="btn primary" href="https://mail.google.com/mail/?view=cm&fs=1&to=carlarvie0%40gmail.com&su=Second%20Keyboard%20Macro%20Studio" target="_blank" rel="noopener">
+            <svg width="15" height="15" viewBox="0 0 16 16" fill="none" aria-hidden="true"><rect x="1.8" y="3.2" width="12.4" height="9.6" rx="1.8" stroke="currentColor" stroke-width="1.5"/><path d="M2.4 4.4L8 8.8l5.6-4.4" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg>
+            carlarvie0@gmail.com
+          </a>
+          <button class="btn" type="button" id="copyMail">Copy address</button>
+        </div>
+      </div>
+
+      <dl class="spec">
+        <dt>Version</dt><dd>0.1.0</dd>
+        <dt>Platform</dt><dd>Windows 10 / 11 (x86_64)</dd>
+        <dt>Installer</dt><dd>MSI or NSIS</dd>
+        <dt>Hardware</dt><dd>Any two USB, 2.4GHz, or Bluetooth keyboards</dd>
+        <dt>Cloud</dt><dd>None — 100% local execution</dd>
+      </dl>
+    </div>
+  </div>
+</section>
+</main>
+
+<footer>
+  <div class="wrap foot">
+    <span>SECOND KEYBOARD MACRO STUDIO &middot; v0.1.0</span>
+    <nav aria-label="Footer">
+      <a href="#setup">Setup</a>
+      <a href="#engine">Macros</a>
+      <a href="#layers">Layers</a>
+      <a href="#profiles">Profiles</a>
+      <a href="#safety">Safety</a>
+      <a href="#foundation">Architecture</a>
+    </nav>
+  </div>
+</footer>
+
+<script>
+(function(){
+  var $=function(s,r){return (r||document).querySelector(s)};
+  var $$=function(s,r){return Array.prototype.slice.call((r||document).querySelectorAll(s))};
+  var reduce=window.matchMedia&&matchMedia("(prefers-reduced-motion: reduce)").matches;
+  var clamp=function(v,a,b){return v<a?a:(v>b?b:v)};
+
+  /* Helper: sliding titanium indicator pill for segmented controls */
+  function syncPill(seg){
+    if(!seg)return;
+    var pill=seg.querySelector(".seg-pill");
+    var act=seg.querySelector('[aria-selected="true"],[aria-pressed="true"]');
+    if(!pill||!act)return;
+    pill.style.width=act.offsetWidth+"px";
+    pill.style.transform="translate3d("+act.offsetLeft+"px,0,0)";
+  }
+
+  /* ---------- 1. Keyboard Data, Matrix Scan-Wave & Live Typing ---------- */
+  var W={BACKSPACE:2,TAB:1.5,"\\":1.5,CAPS:1.75,ENTER:2.25,SHIFT_L:2.25,SHIFT_R:1.75,CTRL_L:1.25,WIN_L:1.25,ALT_L:1.25,SPACE:6.25};
+  var LBL={SHIFT_L:"SHIFT",SHIFT_R:"SHIFT",CTRL_L:"CTRL",CTRL_R:"CTRL",WIN_L:"WIN",WIN_R:"WIN",ALT_L:"ALT",ALT_R:"ALT",UP:"▲",DOWN:"▼",LEFT:"◀",RIGHT:"▶"};
+  var ROWS=[
+    "ESC F1 F2 F3 F4 F5 F6 F7 F8 F9 F10 F11 F12 PRTSC PAUSE DEL",
+    "` 1 2 3 4 5 6 7 8 9 0 - = BACKSPACE HOME",
+    "TAB Q W E R T Y U I O P [ ] \\ PGUP",
+    "CAPS A S D F G H J K L ; ' ENTER PGDN",
+    "SHIFT_L Z X C V B N M , . / SHIFT_R UP END",
+    "CTRL_L WIN_L ALT_L SPACE ALT_R WIN_R CTRL_R LEFT DOWN RIGHT"
+  ].map(function(r){return r.split(" ")});
+
+  function m(l,c,t,d){return {l:l,c:c,t:t,d:d}}
+  var SHARED={
+    F10:m("Layer 1","rose","Layer","Hold for Layer 1 (momentary)"),
+    F11:m("Layer 2","rose","Layer","Hold for Layer 2 (momentary)"),
+    F12:m("Layer 3","rose","Layer","Toggle Layer 3 on or off")
+  };
+  var MEDIA={
+    UP:m("Vol +","indigo","System","Volume up"),
+    LEFT:m("prev","teal","System","Previous track"),
+    DOWN:m("pause","teal","System","Play or pause"),
+    RIGHT:m("next","teal","System","Next track")
+  };
+  function merge(a,b){var o={},k;for(k in a)o[k]=a[k];for(k in b)o[k]=b[k];return o}
+
+  var LAYERS=[
+    {tab:"L0 Base",map:merge(MEDIA,{
+      ESC:m("Stop","amber","System","Stops media playback"),
+      F1:m("Mic mute","rose","System","Toggles microphone mute"),
+      F2:m("Vol −","indigo","System","Volume down"),
+      F3:m("Vol +","indigo","System","Volume up"),
+      F4:m("Mute","indigo","System","Mutes the speakers"),
+      F5:m("Prev","teal","System","Previous track"),
+      F6:m("Play","teal","System","Play or pause"),
+      F7:m("Next","teal","System","Next track"),
+      F8:m("Peek","violet","Cheat sheet","Shows the keymap overlay without taking focus"),
+      TAB:m("Reopen","green","System","Reopens the last closed tab"),
+      Q:m("Snap L","indigo","System","Snaps the focused window to the left half"),
+      W:m("Snap R","indigo","System","Snaps the focused window to the right half"),
+      E:m("Maximize","indigo","System","Maximizes the focused window"),
+      R:m("Minimize","indigo","System","Minimizes the focused window"),
+      T:m("On top","indigo","System","Keeps the focused window above the others"),
+      A:m("Win ←","violet","System","Cycles windows backward"),
+      S:m("Win →","violet","System","Cycles windows forward"),
+      D:m("Tab ←","green","System","Goes to the previous tab"),
+      F:m("Tab →","green","System","Goes to the next tab"),
+      G:m("Close tab","green","System","Closes the current tab"),
+      Z:m("Undo","indigo","Shortcut","Ctrl + Z"),
+      X:m("Cut","indigo","Shortcut","Ctrl + X"),
+      C:m("Copy","indigo","Shortcut","Ctrl + C"),
+      V:m("Paste","indigo","Shortcut","Ctrl + V")
+    })},
+    {tab:"L1 Dev",map:merge(MEDIA,{
+      Q:m("VS Code","indigo","Window focus","Focuses the editor, or launches it if not running"),
+      W:m("Browser","indigo","Window focus","Focuses the browser, or launches it"),
+      E:m("Terminal","violet","Launch","Opens a terminal, as administrator if chosen"),
+      R:m("Build","amber","Script","Runs a PowerShell script hidden, with a 30 s limit"),
+      T:m("Test","amber","Script","Runs tests in a console that stays open"),
+      A:m("Projects","indigo","Launch","Opens your projects folder, or toggles Explorer"),
+      S:m("Git sync","amber","Sequence","Runs multi-step commands with precise delays"),
+      D:m("Signature","green","Snippet","Pastes your email signature"),
+      F:m("{date}","green","Snippet","Pastes today's date"),
+      G:m("Wrap clip","green","Snippet","Pastes text around the {clipboard} token"),
+      H:m("If / else","rose","Sequence","Branches on whether an app is running"),
+      Z:m("Tap / Hold","violet","Tap / Hold","Tap for one macro, hold for another"),
+      X:m("Cycle","violet","Cycle","Each press runs the next action in a list"),
+      "1":m("Docs","teal","Launch","Opens a web address"),
+      "2":m("Repo","teal","Launch","Opens a web address"),
+      "3":m("Issues","teal","Launch","Opens a web address")
+    })},
+    {tab:"L2 Stream",map:merge(MEDIA,{
+      Q:m("Scene 1","rose","Integration","OBS Studio: switches scene"),
+      W:m("Scene 2","rose","Integration","OBS Studio: switches scene"),
+      E:m("Record","rose","Integration","OBS Studio: toggles recording"),
+      R:m("Go live","rose","Integration","OBS Studio: toggles streaming"),
+      T:m("OBS mute","rose","Integration","OBS Studio: toggles mute"),
+      A:m("Mute","violet","Integration","Discord: toggles mute"),
+      S:m("Deafen","violet","Integration","Discord: toggles deafen"),
+      D:m("Push talk","violet","Integration","Discord: push to talk"),
+      F:m("Shuffle","teal","Integration","Windows Media or Spotify: toggles shuffle"),
+      G:m("Repeat","teal","Integration","Windows Media or Spotify: toggles repeat"),
+      Z:m("Like","teal","Integration","Windows Media or Spotify: thumbs up"),
+      X:m("Dislike","teal","Integration","Windows Media or Spotify: thumbs down"),
+      M:m("Mic","rose","System","Toggles microphone mute")
+    })},
+    {tab:"L3 Global",global:true,map:merge(MEDIA,{
+      ESC:m("Stop","amber","System","Stops media playback"),
+      "3":m("Video","amber","Launch","Opens a web address"),
+      Q:m("VS Code","indigo","Window focus","Focuses the editor, or launches it"),
+      W:m("Antigravity","indigo","Window focus","Focuses a second workspace, or launches it"),
+      A:m("Brave","indigo","Window focus","Focuses the browser, or launches it"),
+      S:m("Files","indigo","Launch","Opens File Explorer"),
+      F:m("OneNote","indigo","Window focus","Focuses your notes app, or launches it"),
+      Z:m("Terminal","violet","Launch","Opens a terminal"),
+      U:m("Projects","violet","Launch","Opens a folder in Explorer"),
+      J:m("Launch all","violet","Sequence","Runs a multi-app startup sequence"),
+      ENTER:m("Shutdown","rose","Script","Runs a shutdown command")
+    })}
+  ];
+
+  var kbd=$("#kbd"),tabs=$("#layerTabs"),ro=$("#readout"),chip=$("#globalChip");
+  var layer=0,sel="Q",els={},activeKeys=[],waveToggle=false;
+  function data(id){return LAYERS[layer].map[id]||SHARED[id]||null}
+  function esc(s){return String(s).replace(/[&<>]/g,function(c){return {"&":"&amp;","<":"&lt;",">":"&gt;"}[c]})}
+
+  var frag=document.createDocumentFragment();
+  ROWS.forEach(function(r){
+    var row=document.createElement("div");row.className="row";
+    r.forEach(function(id,colIdx){
+      var b=document.createElement("button");
+      b.type="button";b.className="key";b.dataset.id=id;
+      b.style.setProperty("--u",W[id]||1);
+      b.style.setProperty("--col",colIdx);
+      b.innerHTML='<span class="k"></span><span class="m"></span>';
+      b.firstChild.textContent=LBL[id]||id;
+      els[id]=b;row.appendChild(b);
+    });
+    frag.appendChild(row);
+  });
+  kbd.appendChild(frag);
+
+  /* Alternates between wave-a and wave-b without ever forcing layout reflow */
+  function triggerMatrixWave(){
+    if(reduce)return;
+    waveToggle=!waveToggle;
+    kbd.classList.remove("wave-a","wave-b");
+    requestAnimationFrame(function(){
+      kbd.classList.add(waveToggle?"wave-a":"wave-b");
+    });
+  }
+
+  var tabBtns=[];
+  LAYERS.forEach(function(L,i){
+    var b=document.createElement("button");
+    b.type="button";b.setAttribute("role","tab");b.textContent=L.tab;
+    b.setAttribute("aria-selected",i===0?"true":"false");
+    b.addEventListener("click",function(){
+      if(layer===i)return;
+      layer=i;render();triggerMatrixWave();
+      tabBtns.forEach(function(t,j){t.setAttribute("aria-selected",j===i?"true":"false")});
+      syncPill(tabs);
+    });
+    tabs.appendChild(b);tabBtns.push(b);
+  });
+
+  function showReadout(id){
+    var d=data(id),name=LBL[id]||id;
+    ro.innerHTML='<div class="ro-main"><span class="rk">'+esc(name)+'</span>'+(d?
+      '<strong>'+esc(d.l)+'</strong><span class="rt">'+esc(d.t)+'</span><span class="rd">'+esc(d.d)+'</span>':
+      '<strong>Unassigned</strong><span class="rd">No macro bound. Blocked by default on the 2nd keyboard.</span>')+
+      '</div><span class="ro-state'+(d?' on':'')+'"><i></i>'+(d?'Intercepted':'Blocked')+'</span>';
+  }
+  function render(){
+    activeKeys=[];
+    for(var id in els){
+      var d=data(id),b=els[id];
+      b.className="key"+(d?" on c-"+d.c:"")+(id===sel?" sel":"");
+      b.lastChild.textContent=d?d.l:"";
+      b.setAttribute("aria-label",(LBL[id]||id)+": "+(d?d.l:"unassigned"));
+      if(d)activeKeys.push(b);
+    }
+    chip.hidden=!LAYERS[layer].global;
+    showReadout(sel);
+  }
+  function selectKey(id,actuate){
+    var b=els[id];if(!b)return;
+    if(els[sel])els[sel].classList.remove("sel");
+    sel=id;
+    b.classList.add("sel");
+    showReadout(sel);
+    if(actuate){
+      b.classList.add("hit");
+      setTimeout(function(){b.classList.remove("hit")},160);
+    }
+  }
+  kbd.addEventListener("click",function(e){
+    var b=e.target.closest&&e.target.closest(".key");
+    if(b)selectKey(b.dataset.id,true);
+  });
+  kbd.addEventListener("mouseover",function(e){
+    var b=e.target.closest&&e.target.closest(".key");
+    if(b&&b.dataset.id!==sel)selectKey(b.dataset.id,false);
+  });
+  kbd.addEventListener("focusin",function(e){
+    var b=e.target.closest&&e.target.closest(".key");
+    if(b&&b.dataset.id!==sel)selectKey(b.dataset.id,false);
+  });
+  render();
+  /* Single crisp hardware power-on matrix sweep on load */
+  setTimeout(triggerMatrixWave,120);
+
+  /* Live physical keyboard mirror when the deck is visible */
+  var deckVisible=false;
+  var KEY_MAP={
+    Escape:"ESC",Backspace:"BACKSPACE",Tab:"TAB",CapsLock:"CAPS",Enter:"ENTER",
+    ShiftLeft:"SHIFT_L",ShiftRight:"SHIFT_R",ControlLeft:"CTRL_L",ControlRight:"CTRL_R",
+    AltLeft:"ALT_L",AltRight:"ALT_R",MetaLeft:"WIN_L",MetaRight:"WIN_R",Space:"SPACE",
+    ArrowUp:"UP",ArrowDown:"DOWN",ArrowLeft:"LEFT",ArrowRight:"RIGHT",
+    Delete:"DEL",Home:"HOME",End:"END",PageUp:"PGUP",PageDown:"PGDN",
+    Backquote:"`",Minus:"-",Equal:"=",BracketLeft:"[",BracketRight:"]",Backslash:"\\",
+    Semicolon:";",Quote:"'",Comma:",",Period:".",Slash:"/"
+  };
+  window.addEventListener("keydown",function(e){
+    if(!deckVisible||e.ctrlKey||e.altKey||e.metaKey)return;
+    var tag=document.activeElement&&document.activeElement.tagName;
+    if(tag==="INPUT"||tag==="TEXTAREA")return;
+    var id=KEY_MAP[e.code];
+    if(!id){
+      if(/^Key([A-Z])$/.test(e.code))id=e.code.slice(3);
+      else if(/^Digit([0-9])$/.test(e.code))id=e.code.slice(5);
+      else if(/^F([1-9]|1[0-2])$/.test(e.code))id=e.code;
+    }
+    if(id&&els[id])selectKey(id,true);
+  });
+
+  /* ---------- 2. Interactive Setup Hardware Ping ---------- */
+  var setupSteps=$$("#setupSteps li"),devCards=$$("#devList .dev");
+  var pingTimers=new WeakMap();
+  devCards.forEach(function(card){
+    card.addEventListener("click",function(){
+      var stepIdx=Number(card.dataset.step);
+      setupSteps.forEach(function(li,i){li.classList.toggle("lit",i===stepIdx)});
+      card.classList.add("ping");
+      clearTimeout(pingTimers.get(card));
+      pingTimers.set(card,setTimeout(function(){
+        card.classList.remove("ping");
+        setupSteps.forEach(function(li){li.classList.remove("lit")});
+      },1600));
+    });
+  });
+
+  /* ---------- 3. Macro Explorer (Gliding Vertical Titanium Rail) ---------- */
+  var FEATS=[
+    {n:"Shortcuts & chords",t:"Shortcut",s:"Record a key combination once and trigger it with a single tap on the second keyboard.",b:["Ctrl, Shift, Alt, and Win modifiers plus any target key via the built-in chord recorder.","Every synthesized keystroke carries a private stamp so hooks never catch their own output."],g:[["Modifiers",["Ctrl","Shift","Alt","Win"]]]},
+    {n:"Launcher",t:"Launch",s:"Open applications, folders, documents, and URLs with optional arguments and a working directory.",b:["Elevate as administrator on demand, with safe fallback for non-elevatable targets.","Folder toggle focuses an existing File Explorer window for that path or minimizes it if already active.","Executables spawn directly with argument arrays — never through an interpolated shell string."],g:[["Targets",[".exe / .com","Folders","Documents","Web URLs","Run as admin"]]]},
+    {n:"Conditional sequences",t:"Sequence",s:"Chain up to 32 steps with exact millisecond delays and branch on live machine state.",b:["Mix key chords, delays, mouse actions, launch-and-wait, snippets, system controls, volume levels, window focus, scripts, or integrations.","System steps repeat up to 20 times. Volume steps accept exact 0–100% targets.","If / else branching with full negation support on every condition."],g:[["Mouse actions",["Left click","Right click","Middle click","Double click","Scroll up","Scroll down","Move relative"]],["Live conditions",["App running","Window open","Window focused","Audio state","Path exists","Clipboard contains"]]]},
+    {n:"Smart snippets",t:"Snippet",s:"Paste multi-line templates with dynamic tokens without clobbering your clipboard.",b:["Line endings normalize cleanly to Windows CRLF.","Original clipboard is preserved in RAM only and restored 75 ms after Ctrl+V paste.","Automatic fallback to Unicode SendInput when the clipboard is locked."],g:[["Live tokens",["{date}","{time}","{datetime}","{clipboard}"]]]},
+    {n:"System, audio & media",t:"System",s:"Control endpoints, playback, window geometry, and browser tabs from dedicated keys.",b:["Core Audio mic mute, speaker mute, and fine volume stepping.","Media play/pause, next, previous, and stop.","Snap left/right, maximize, minimize, always-on-top, and window/tab cycling."]},
+    {n:"Window switcher",t:"Window focus",s:"Raise a matching window by process or title — or launch it automatically if not running.",b:["One key acts as instant focus-or-launch for your IDE, browser, terminal, or notes."]},
+    {n:"Scripts",t:"Script",s:"Run inline commands or script files in PowerShell or cmd.exe.",b:["Hidden background runs enforce a hard 30-second timeout.","Choose hidden, visible, or keep-open interactive terminal modes."],g:[["Shells",["PowerShell","cmd.exe"]],["Modes",["Hidden","Visible","Keep open"]]]},
+    {n:"Tap & hold",t:"Tap / Hold",s:"Bind two independent macros to a single physical key depending on press duration.",b:["Per-key hold threshold in milliseconds so every key feels tailored to your fingers."]},
+    {n:"Cycle keys",t:"Cycle",s:"Step through an ordered ring of actions on consecutive presses.",b:["Configurable idle timeout automatically resets the cycle back to step 1."]},
+    {n:"App integrations",t:"Integration",s:"Drive streaming, voice, and playback apps without alt-tabbing out of your focus.",b:["OBS Studio over native WebSocket v5.","Discord via virtual F13–F15 hotkeys or its local IPC pipe.","Windows Media & Spotify transport and rating controls."],g:[["OBS Studio",["Set scene","Record","Stream","Mute"]],["Discord",["Mute","Deafen","Push to talk"]],["Media / Spotify",["Shuffle","Repeat","Thumbs up","Thumbs down"]]]},
+    {n:"Layer switches",t:"Layer",s:"Shift your entire keyboard into another layer via momentary hold or latching toggle.",b:["Momentary hold takes top priority until released.","Toggle stays latched until pressed again."]},
+    {n:"Cheat sheet peek",t:"Cheat sheet",s:"Display the live translucent keymap overlay while holding a designated peek key.",b:["Click-through and non-focusable so typing continues uninterrupted underneath."]},
+    {n:"Per-key pass-through",t:"Pass-through",s:"Allow specific keys on your second keyboard to type normally while all others fire macros.",b:["Default policy blocks 100% of keys on the 2nd keyboard; opt individual keys back in cleanly."]}
+  ];
+
+  var list=$("#exList"),panel=$("#exPanel"),exRailBar=$("#exRailBar"),cur=0,items=[];
+  function syncExRail(){
+    var act=items[cur];
+    if(!exRailBar||!act)return;
+    exRailBar.style.height=act.offsetHeight+"px";
+    exRailBar.style.transform="translate3d(0,"+act.offsetTop+"px,0)";
+  }
+  function showFeat(i){
+    cur=i;var f=FEATS[i];
+    items.forEach(function(b,j){b.setAttribute("aria-selected",j===i?"true":"false");b.tabIndex=j===i?0:-1});
+    var h='<div class="ex-body"><div class="tt">Action type &middot; '+esc(f.t)+'</div><h3>'+esc(f.n)+'</h3><p class="sm">'+esc(f.s)+'</p>';
+    if(f.b&&f.b.length)h+='<ul>'+f.b.map(function(x){return '<li>'+esc(x)+'</li>'}).join('')+'</ul>';
+    (f.g||[]).forEach(function(g){
+      h+='<div class="grp"><div class="gl">'+esc(g[0])+'</div><div class="chips">'+g[1].map(function(c){return '<span>'+esc(c)+'</span>'}).join('')+'</div></div>';
+    });
+    h+='</div>';
+    panel.innerHTML=h;
+    syncExRail();
+  }
+  FEATS.forEach(function(f,i){
+    var b=document.createElement("button");
+    b.type="button";b.className="ex-item";b.setAttribute("role","tab");
+    var num=(i+1<10?"0":"")+(i+1);
+    b.innerHTML='<i>'+num+'</i><span>'+esc(f.n)+'</span>';
+    b.addEventListener("click",function(){showFeat(i)});
+    list.appendChild(b);items.push(b);
+  });
+  list.addEventListener("keydown",function(e){
+    var k=e.key,d=0;
+    if(k==="ArrowDown"||k==="ArrowRight")d=1;else if(k==="ArrowUp"||k==="ArrowLeft")d=-1;else return;
+    e.preventDefault();var n=(cur+d+FEATS.length)%FEATS.length;showFeat(n);items[n].focus();
+  });
+  showFeat(0);
+
+  /* ---------- 4. Interactive 3D Layer Spotlight (Preserves Original Fan-Out) ---------- */
+  var layerStack=$("#layerStack"),plates=$$("#layerStack .plate");
+  $$("#layerPoints .pt").forEach(function(pt){
+    var idx=pt.dataset.layer;
+    pt.addEventListener("mouseenter",function(){
+      layerStack.classList.add("fanned");
+      plates.forEach(function(pl){
+        var match=pl.dataset.plate===idx;
+        pl.classList.toggle("focus",match);
+        pl.classList.toggle("dimmed",!match);
+      });
+    });
+    pt.addEventListener("mouseleave",function(){
+      layerStack.classList.remove("fanned");
+      plates.forEach(function(pl){pl.classList.remove("focus","dimmed")});
+    });
+  });
+
+  /* ---------- 5. Profiles & Overlay Preview ---------- */
+  var hudP=$("#hudProfile");
+  $$(".prow").forEach(function(b){
+    b.addEventListener("click",function(){
+      $$(".prow").forEach(function(x){x.setAttribute("aria-pressed",x===b?"true":"false")});
+      hudP.textContent=b.dataset.p;
+    });
+  });
+
+  var mini=$("#mini"),ovl=$("#ovl"),mfrag=document.createDocumentFragment();
+  ROWS.slice(1).forEach(function(r){
+    var row=document.createElement("div");row.className="mrow";
+    r.forEach(function(id){
+      var c=document.createElement("div"),d=LAYERS[0].map[id]||SHARED[id];
+      c.className="mk"+(d?" on c-"+d.c:"");c.style.setProperty("--u",W[id]||1);
+      row.appendChild(c);
+    });
+    mfrag.appendChild(row);
+  });
+  mini.appendChild(mfrag);
+
+  var scales=$("#scales");
+  var scaleBtns=$$("button",scales);
+  scales.addEventListener("click",function(e){
+    var b=e.target.closest&&e.target.closest("button");if(!b)return;
+    scaleBtns.forEach(function(x){x.setAttribute("aria-pressed",x===b?"true":"false")});
+    ovl.style.setProperty("--w",b.dataset.w+"px");
+    ovl.style.setProperty("--kh",b.dataset.h+"px");
+    syncPill(scales);
+  });
+
+  /* ---------- 6. Interactive Panic Chord Mechanical Circuit-Breaker ---------- */
+  var panicCombo=$("#panicCombo"),panicCaps=$$("#panicCombo .cap");
+  var panicStatus=$("#panicStatus"),panicText=$("#panicText"),panicBusy=false;
+  if(panicCombo){
+    panicCombo.addEventListener("click",function(){
+      if(panicBusy)return;
+      panicBusy=true;
+      panicCaps.forEach(function(cap,idx){
+        setTimeout(function(){cap.classList.add("down")},idx*28);
+        setTimeout(function(){cap.classList.remove("down")},idx*28+220);
+      });
+      setTimeout(function(){
+        panicStatus.classList.add("disarmed");
+        panicText.textContent="Disarmed · all modifiers released";
+      },110);
+      setTimeout(function(){
+        panicStatus.classList.remove("disarmed");
+        panicText.textContent="Interception armed · click chord to test";
+        panicBusy=false;
+      },2300);
+    });
+  }
+
+  /* ---------- 7. Copy Email ---------- */
+  var cp=$("#copyMail");
+  if(cp){
+    cp.addEventListener("click",function(){
+      var addr="carlarvie0@gmail.com";
+      function done(t){cp.textContent=t;setTimeout(function(){cp.textContent="Copy address"},1800)}
+      try{navigator.clipboard.writeText(addr).then(function(){done("Copied to clipboard")},function(){done(addr)})}catch(e){done(addr)}
+    });
+  }
+
+  /* ---------- 8. Vernier Depth Ruler Click Navigation ---------- */
+  var vTicks=$$(".v-tick"),vTrack=$("#vernierTrack"),vNeedle=$("#vernierNeedle");
+  vTicks.forEach(function(btn){
+    btn.addEventListener("click",function(){
+      var target=$("#"+btn.dataset.target);
+      if(target)target.scrollIntoView({behavior:reduce?"auto":"smooth"});
+    });
+  });
+
+  /* ---------- 9. Unified Zero-Thrash Continuous Scroll Engine ---------- */
+  /* All layout positions cached ONLY on load/resize — NEVER queried during scroll! */
+  var header=$("#siteHeader"),prog=$("#prog"),chapterTag=$("#chapterTag");
+  var heroContent=$("#heroContent"),deckShell=$("#deck");
+  var chapters=$$("[data-chapter]");
+  var navLinks=$$("nav.links a");
+  var bgNums=$$(".bg-num");
+
+  var geo={maxScroll:1,vh:800,deckTop:0,vRange:1,chTops:[],numMeta:[]};
+  function measure(){
+    var d=document.documentElement;
+    geo.vh=window.innerHeight||800;
+    geo.maxScroll=Math.max(1,d.scrollHeight-geo.vh);
+    if(deckShell)geo.deckTop=deckShell.getBoundingClientRect().top+window.scrollY;
+    if(vTrack)geo.vRange=Math.max(1,vTrack.offsetHeight-14);
+    geo.chTops=chapters.map(function(el){
+      return {top:el.getBoundingClientRect().top+window.scrollY,label:el.dataset.chapter,id:el.id};
+    });
+    geo.numMeta=bgNums.map(function(el){
+      var p=el.parentElement;
+      return {el:el,top:p.getBoundingClientRect().top+window.scrollY,h:p.offsetHeight||600};
+    });
+    syncPill(tabs);
+    syncPill(scales);
+    syncExRail();
+  }
+
+  var lastChapter="",wasScrolled=false,ticking=false;
+  function onScrollFrame(){
+    ticking=false;
+    var y=window.scrollY;
+    var pct=clamp(y/geo.maxScroll,0,1);
+
+    /* 1. Top hairline progress + vernier mechanical needle */
+    prog.style.transform="scaleX("+pct.toFixed(4)+")";
+    if(vNeedle)vNeedle.style.transform="translate3d(0,"+(pct*geo.vRange).toFixed(1)+"px,0)";
+    var scNow=y>24;
+    if(scNow!==wasScrolled){wasScrolled=scNow;header.classList.toggle("scrolled",scNow)}
+
+    /* 2. Active chapter HUD, nav link, and vernier tick */
+    var activeLabel=geo.chTops.length?geo.chTops[0].label:"";
+    var activeId=geo.chTops.length?geo.chTops[0].id:"";
+    var probe=y+geo.vh*0.32;
+    for(var i=0;i<geo.chTops.length;i++){
+      if(probe>=geo.chTops[i].top){
+        activeLabel=geo.chTops[i].label;
+        activeId=geo.chTops[i].id;
+      }
+    }
+    if(activeLabel!==lastChapter){
+      lastChapter=activeLabel;
+      if(chapterTag)chapterTag.textContent=activeLabel;
+      navLinks.forEach(function(a){
+        a.classList.toggle("active",activeId&&a.getAttribute("href")==="#"+activeId);
+      });
+      vTicks.forEach(function(t){
+        t.classList.toggle("active",t.dataset.target===activeId);
+      });
+    }
+
+    if(reduce)return;
+
+    /* 3. Continuous Hero-to-Deck architectural flattening (zero opacity hide) */
+    if(heroContent&&y<geo.vh*1.3){
+      var hp=clamp(y/Math.max(1,geo.vh*0.85),0,1);
+      heroContent.style.transform="translate3d(0,"+(hp*24).toFixed(1)+"px,0)";
+    }
+    if(deckShell&&y<geo.deckTop+geo.vh){
+      var arrive=clamp(y/Math.max(1,geo.deckTop*0.85),0,1);
+      var rx=(1-arrive)*3.2;
+      var sc=0.988+arrive*0.012;
+      deckShell.style.transform="rotateX("+rx.toFixed(2)+"deg) scale("+sc.toFixed(4)+")";
+    }
+
+    /* 4. Architectural chapter numeral gentle parallax */
+    for(var j=0;j<geo.numMeta.length;j++){
+      var nm=geo.numMeta[j];
+      if(y+geo.vh>nm.top&&y<nm.top+nm.h){
+        var np=(y+geo.vh-nm.top)/(nm.h+geo.vh);
+        var dy=(np-0.5)*54;
+        nm.el.style.transform="translate3d(0,"+dy.toFixed(1)+"px,0)";
+      }
+    }
+  }
+
+  function requestTick(){
+    if(!ticking){ticking=true;requestAnimationFrame(onScrollFrame)}
+  }
+  window.addEventListener("scroll",requestTick,{passive:true});
+  var resizeTimer;
+  window.addEventListener("resize",function(){
+    clearTimeout(resizeTimer);
+    resizeTimer=setTimeout(function(){measure();requestTick()},120);
+  },{passive:true});
+
+  /* ---------- 10. Offscreen Animation Gating (0% Idle Offscreen CPU) ---------- */
+  var countEl=$("#count"),countRing=$("#countRing"),signalRail=$("#signalRail");
+  var setupVisible=false,cntVal=5;
+  if(countEl&&!reduce){
+    setInterval(function(){
+      if(!setupVisible||document.hidden)return;
+      cntVal=cntVal<=1?5:cntVal-1;
+      countEl.textContent=cntVal;
+    },1000);
+  }
+
+  if("IntersectionObserver" in window){
+    var visIO=new IntersectionObserver(function(entries){
+      entries.forEach(function(en){
+        if(en.target.id==="deck")deckVisible=en.isIntersecting;
+        if(en.target.id==="setup"){
+          setupVisible=en.isIntersecting;
+          if(countRing)countRing.classList.toggle("paused",!en.isIntersecting);
+        }
+        if(en.target.id==="foundation"&&signalRail){
+          signalRail.classList.toggle("paused",!en.isIntersecting);
+        }
+      });
+    },{threshold:0.05});
+    ["deck","setup","foundation"].forEach(function(id){
+      var el=$("#"+id);if(el)visIO.observe(el);
+    });
+  }else{
+    deckVisible=true;setupVisible=true;
+    if(countRing)countRing.classList.remove("paused");
+    if(signalRail)signalRail.classList.remove("paused");
+  }
+
+  measure();
+  onScrollFrame();
+  window.addEventListener("load",function(){measure();onScrollFrame()});
+  if(document.fonts&&document.fonts.ready){
+    document.fonts.ready.then(function(){syncPill(tabs);syncPill(scales);syncExRail()});
+  }
+})();
+</script>
+</body>
+</html>
